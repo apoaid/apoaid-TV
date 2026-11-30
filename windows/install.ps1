@@ -23,8 +23,6 @@ $Repo      = if ($env:APOAIDTV_REPO) { $env:APOAIDTV_REPO } else { "apoaid/apoai
 $Zweig     = if ($env:APOAIDTV_ZWEIG) { $env:APOAIDTV_ZWEIG } else { "stabil" }
 $Ziel      = Join-Path $env:ProgramFiles "ApoAidTV"
 $Daten     = Join-Path $env:ProgramData "ApoAidTV"
-$PyVersion = "3.12.10"
-$PyUrl     = "https://www.python.org/ftp/python/$PyVersion/python-$PyVersion-embed-amd64.zip"
 $FfUrls    = @("https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip",
                "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip")
 $Aufgabe   = "ApoAid TV"
@@ -32,6 +30,29 @@ $ExeName   = "ApoAidTV.exe"     # so heisst der Server im Task-Manager
 $PopplerApi = "https://api.github.com/repos/oschwartz10612/poppler-windows/releases/latest"
 
 function Schritt($t) { Write-Host ""; Write-Host "== $t" -ForegroundColor Cyan }
+
+# ---------------------------------------------------------------- Windows 8.1 / 10 / 11
+# Python 3.12 laeuft erst ab Windows 10 -> darunter 3.11 (letzte Fassung fuer Windows 8.1).
+# Entpacken mit .NET direkt (das Cmdlet dafuer gibt es erst ab PowerShell 5).
+$AltesWindows = [Environment]::OSVersion.Version.Major -lt 10
+$Bits = if ([Environment]::Is64BitOperatingSystem) { "amd64" } else { "win32" }
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+function Entpacken($zip, $ziel) {
+    if (Test-Path $ziel) { Remove-Item $ziel -Recurse -Force }
+    [IO.Compression.ZipFile]::ExtractToDirectory($zip, $ziel)
+}
+function Laufzeit-Pruefen {
+    # Python braucht die "Universal C Runtime" - unter Windows 8.1 fehlt sie ohne Updates
+    $sys = if ($Bits -eq "win32" -and [Environment]::Is64BitOperatingSystem) { "SysWOW64" } else { "System32" }
+    if (Test-Path (Join-Path $env:SystemRoot "$sys\ucrtbase.dll")) { return }
+    Schritt "Microsoft Visual C++ Laufzeit installieren (fehlt auf diesem Windows)"
+    $arch = if ($Bits -eq "amd64") { "x64" } else { "x86" }
+    $exe = Join-Path $tmp "vc_redist.exe"
+    Invoke-WebRequest "https://aka.ms/vs/17/release/vc_redist.$arch.exe" -OutFile $exe -UseBasicParsing
+    Start-Process $exe -ArgumentList "/install /quiet /norestart" -Wait
+}
+$PyVersion = if ($AltesWindows) { "3.11.9" } else { "3.12.10" }
+$PyUrl     = "https://www.python.org/ftp/python/$PyVersion/python-$PyVersion-embed-$Bits.zip"
 
 # Ja/Nein-Frage. APOAIDTV_JA=1 beantwortet alles mit der Vorgabe (fuer unbeaufsichtigte Installation).
 function Frage($text, $vorgabe) {
@@ -59,6 +80,11 @@ if (-not $admin) {
 }
 
 Write-Host "ApoAid TV - Installation" -ForegroundColor Green
+if ($Bits -ne "amd64") {
+    Write-Host "Der ApoAid-TV-Server braucht ein 64-bit-Windows (das Videowerkzeug ffmpeg gibt es nur so)." -ForegroundColor Red
+    Write-Host "Als Schaufenster-Bildschirm geht dieser PC trotzdem (windows\bildschirm-install.ps1)."
+    throw "32-bit-Windows wird fuer den Server nicht unterstuetzt"
+}
 
 # ---------------------------------------------------------------- schon installiert?
 $altVersion = Join-Path $Ziel "app\VERSION"
@@ -173,10 +199,11 @@ if (Get-ScheduledTask -TaskName $Aufgabe -ErrorAction SilentlyContinue) {
 
 # ---------------------------------------------------------------- Python
 $py = Join-Path $Ziel "python"
+Laufzeit-Pruefen
 if (-not (Test-Path (Join-Path $py "pythonw.exe"))) {
     Schritt "Python $PyVersion laden"
     Invoke-WebRequest $PyUrl -OutFile "$tmp\python.zip" -UseBasicParsing
-    Expand-Archive "$tmp\python.zip" -DestinationPath $py -Force
+    Entpacken "$tmp\python.zip" $py
 }
 # Suchpfad: das Programm liegt in ..\app\server
 $pth = Get-ChildItem $py -Filter "python*._pth" | Select-Object -First 1
@@ -194,7 +221,7 @@ if ($PSCommandPath) {
 }
 if (-not $quelle) {
     Invoke-WebRequest "https://github.com/$Repo/archive/refs/heads/$Zweig.zip" -OutFile "$tmp\app.zip" -UseBasicParsing
-    Expand-Archive "$tmp\app.zip" -DestinationPath "$tmp\app" -Force
+    Entpacken "$tmp\app.zip" "$tmp\app"
     $quelle = (Get-ChildItem "$tmp\app" -Directory | Select-Object -First 1).FullName
 }
 # ffmpeg und poppler bei einer Aktualisierung behalten
@@ -222,7 +249,7 @@ if (-not (Test-Path (Join-Path $ffBin "ffmpeg.exe"))) {
         } catch { Write-Host "   $url nicht erreichbar, versuche die naechste Quelle ..." }
     }
     if (-not $geladen) { throw "ffmpeg konnte nicht geladen werden." }
-    Expand-Archive "$tmp\ffmpeg.zip" -DestinationPath "$tmp\ffmpeg" -Force
+    Entpacken "$tmp\ffmpeg.zip" "$tmp\ffmpeg"
     New-Item -ItemType Directory -Force -Path $ffBin | Out-Null
     foreach ($exe in @("ffmpeg.exe", "ffprobe.exe")) {
         $f = Get-ChildItem "$tmp\ffmpeg" -Recurse -Filter $exe | Select-Object -First 1
@@ -235,10 +262,11 @@ $popBin = Join-Path $app "poppler\bin"
 if (-not (Test-Path (Join-Path $popBin "pdftoppm.exe"))) {
     Schritt "PDF-Werkzeug (poppler) laden"
     try {
-        $rel = Invoke-RestMethod $PopplerApi -UseBasicParsing -Headers @{ "User-Agent" = "ApoAidTV-Installer" }
+        $wc = New-Object Net.WebClient; $wc.Headers.Add("User-Agent", "ApoAidTV-Installer")
+        $rel = $wc.DownloadString($PopplerApi) | ConvertFrom-Json
         $asset = $rel.assets | Where-Object { $_.name -like "*.zip" } | Select-Object -First 1
         Invoke-WebRequest $asset.browser_download_url -OutFile "$tmp\poppler.zip" -UseBasicParsing
-        Expand-Archive "$tmp\poppler.zip" -DestinationPath "$tmp\poppler" -Force
+        Entpacken "$tmp\poppler.zip" "$tmp\poppler"
         $exe = Get-ChildItem "$tmp\poppler" -Recurse -Filter "pdftoppm.exe" | Select-Object -First 1
         New-Item -ItemType Directory -Force -Path $popBin | Out-Null
         Copy-Item (Join-Path $exe.DirectoryName "*") $popBin -Recurse -Force
@@ -253,7 +281,7 @@ if (-not (Test-Path (Join-Path $popBin "pdftoppm.exe"))) {
 # eigenen Prozess. pythonw.exe selbst bleibt unveraendert (seine Signatur bleibt gueltig).
 # Klappt das nicht, wird pythonw.exe einfach unter dem Namen ApoAidTV.exe kopiert.
 $pyw = Join-Path $py $ExeName
-$pyDll = "python" + ($PyVersion.Split(".")[0..1] -join "") + ".dll"
+$pyDll = (Get-ChildItem $py -Filter "python3*.dll" | Where-Object { $_.Name -match '^python3\d+\.dll$' } | Select-Object -First 1).Name
 $startCode = @"
 using System;
 using System.Reflection;

@@ -56,6 +56,12 @@ Im Setup-Programm „Dieser PC steht im Schaufenster“ wählen (oder von Hand, 
 - Kennung `pc-…` aus der Windows-MachineGuid. Entfernen: `C:\ProgramData\ApoAidTV-Bildschirm\bildschirm-deinstallieren.ps1`.
 - Zentrale und Schaufenster dürfen auch derselbe PC sein (Server Port 80, Bildschirm Port 8765).
 
+**Windows-Versionen:** Windows 10 und 11; Windows 8.1 geht auch, für Zentrale und Schaufenster. Darunter nehmen die
+Installer Python 3.11 (die letzte Fassung für Windows 8.1) statt 3.12, installieren bei Bedarf die
+Visual-C++-Laufzeit und, für den Schaufenster-PC, Microsoft Edge (auf Windows 8.1 die letzte dafür erhältliche
+Fassung 109). Sie laufen mit dem alten PowerShell 4. Ein Schaufenster-PC darf auch ein 32-bit-Windows haben, die Zentrale
+braucht 64 bit. Windows 8.0 sollte vorher das kostenlose Update auf 8.1 bekommen.
+
 ## Server installieren
 
 ### Windows: ein Befehl (für Fortgeschrittene)

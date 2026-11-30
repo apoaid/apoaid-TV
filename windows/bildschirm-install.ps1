@@ -19,10 +19,31 @@ $Repo      = if ($env:APOAIDTV_REPO) { $env:APOAIDTV_REPO } else { "apoaid/apoai
 $Zweig     = if ($env:APOAIDTV_ZWEIG) { $env:APOAIDTV_ZWEIG } else { "stabil" }
 $Ziel      = Join-Path $env:ProgramData "ApoAidTV-Bildschirm"
 $Daten     = Join-Path $Ziel "daten"
-$PyVersion = "3.12.10"
-$PyUrl     = "https://www.python.org/ftp/python/$PyVersion/python-$PyVersion-embed-amd64.zip"
 $Aufgabe   = "ApoAid TV Bildschirm"
 function Schritt($t) { Write-Host ""; Write-Host "== $t" -ForegroundColor Cyan }
+
+# ---------------------------------------------------------------- Windows 8.1 / 10 / 11
+# Python 3.12 laeuft erst ab Windows 10 -> darunter 3.11 (letzte Fassung fuer Windows 8.1).
+# Entpacken mit .NET direkt (das Cmdlet dafuer gibt es erst ab PowerShell 5).
+$AltesWindows = [Environment]::OSVersion.Version.Major -lt 10
+$Bits = if ([Environment]::Is64BitOperatingSystem) { "amd64" } else { "win32" }
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+function Entpacken($zip, $ziel) {
+    if (Test-Path $ziel) { Remove-Item $ziel -Recurse -Force }
+    [IO.Compression.ZipFile]::ExtractToDirectory($zip, $ziel)
+}
+function Laufzeit-Pruefen {
+    # Python braucht die "Universal C Runtime" - unter Windows 8.1 fehlt sie ohne Updates
+    $sys = if ($Bits -eq "win32" -and [Environment]::Is64BitOperatingSystem) { "SysWOW64" } else { "System32" }
+    if (Test-Path (Join-Path $env:SystemRoot "$sys\ucrtbase.dll")) { return }
+    Schritt "Microsoft Visual C++ Laufzeit installieren (fehlt auf diesem Windows)"
+    $arch = if ($Bits -eq "amd64") { "x64" } else { "x86" }
+    $exe = Join-Path $tmp "vc_redist.exe"
+    Invoke-WebRequest "https://aka.ms/vs/17/release/vc_redist.$arch.exe" -OutFile $exe -UseBasicParsing
+    Start-Process $exe -ArgumentList "/install /quiet /norestart" -Wait
+}
+$PyVersion = if ($AltesWindows) { "3.11.9" } else { "3.12.10" }
+$PyUrl     = "https://www.python.org/ftp/python/$PyVersion/python-$PyVersion-embed-$Bits.zip"
 
 $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
          ).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
@@ -43,10 +64,11 @@ Get-CimInstance Win32_Process -Filter "Name='pythonw.exe' OR Name='python.exe'" 
 
 # ---------------------------------------------------------------- Python
 $py = Join-Path $Ziel "python"
+Laufzeit-Pruefen
 if (-not (Test-Path (Join-Path $py "pythonw.exe"))) {
     Schritt "Python $PyVersion laden"
     Invoke-WebRequest $PyUrl -OutFile "$tmp\python.zip" -UseBasicParsing
-    Expand-Archive "$tmp\python.zip" -DestinationPath $py -Force
+    Entpacken "$tmp\python.zip" $py
 }
 $pth = Get-ChildItem $py -Filter "python*._pth" | Select-Object -First 1
 $zeilen = Get-Content $pth.FullName | Where-Object { $_ -notmatch "app\\client" }
@@ -61,7 +83,7 @@ if ($PSCommandPath) {
 }
 if (-not $quelle) {
     Invoke-WebRequest "https://github.com/$Repo/archive/refs/heads/$Zweig.zip" -OutFile "$tmp\app.zip" -UseBasicParsing
-    Expand-Archive "$tmp\app.zip" -DestinationPath "$tmp\app" -Force
+    Entpacken "$tmp\app.zip" "$tmp\app"
     $quelle = (Get-ChildItem "$tmp\app" -Directory | Select-Object -First 1).FullName
 }
 $app = Join-Path $Ziel "app"
@@ -80,6 +102,23 @@ if ($alt) { $alt.PSObject.Properties | ForEach-Object { $cfg[$_.Name] = $_.Value
 $cfg["configured"] = $true
 if ($env:APOAIDTV_NAME) { $cfg["name"] = $env:APOAIDTV_NAME }
 [IO.File]::WriteAllText($cfgDatei, ($cfg | ConvertTo-Json), (New-Object Text.UTF8Encoding($false)))
+
+# ---------------------------------------------------------------- Browser (Edge, sonst Chrome)
+$browser = @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe",
+             "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe", "$env:ProgramFiles\Google\Chrome\Application\chrome.exe") |
+           Where-Object { Test-Path $_ } | Select-Object -First 1
+if (-not $browser) {
+    # Windows 8.1 bringt nur den Internet Explorer mit: Microsoft Edge nachinstallieren
+    # (der Installer nimmt von selbst die letzte Fassung, die auf diesem Windows laeuft)
+    Schritt "Microsoft Edge installieren (fuer die Vollbild-Anzeige)"
+    try {
+        Invoke-WebRequest "https://go.microsoft.com/fwlink/?linkid=2108834&Channel=Stable&language=de" -OutFile "$tmp\EdgeSetup.exe" -UseBasicParsing
+        Start-Process "$tmp\EdgeSetup.exe" -ArgumentList "/silent /install" -Wait
+    } catch { Write-Host "   Edge-Installation fehlgeschlagen: $($_.Exception.Message)" -ForegroundColor Yellow }
+    if (-not (Test-Path "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe")) {
+        Write-Host "   Bitte Microsoft Edge oder Google Chrome von Hand installieren - sonst bleibt der Bildschirm leer." -ForegroundColor Yellow
+    }
+}
 
 # ---------------------------------------------------------------- Firewall (Befehle vom Server, z. B. Bildschirmfoto)
 Schritt "Windows-Firewall: Server darf den Bildschirm erreichen"

@@ -103,7 +103,7 @@ $env:APOAIDTV_REPO = '{REPO}'; $env:APOAIDTV_ZWEIG = '{ZWEIG}'
 Start-Transcript -Path '{protokoll}' -Force | Out-Null
 try {{
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-    $text = Invoke-RestMethod '{url}' -UseBasicParsing
+    $text = (New-Object Net.WebClient).DownloadString('{url}')
     $datei = Join-Path $env:TEMP 'apoaidtv-install.ps1'
     Set-Content -Path $datei -Value $text -Encoding UTF8
     & $datei

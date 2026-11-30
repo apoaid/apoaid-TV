@@ -728,9 +728,10 @@ $seiteSchreiben = {
                 "start" {
                     $script:sStatus.Text = "Pruefen, ob ein aktuelles Karten-Image vorliegt ..."
                     $form.Refresh()
-                    try { $script:sha = ((Invoke-WebRequest $ShaUrl -UseBasicParsing).Content -split "\s+")[0].Trim().ToLower() }
+                    try { $wc = New-Object Net.WebClient; $script:sha = ($wc.DownloadString($ShaUrl) -split "\s+")[0].Trim().ToLower() }
                     catch {
-                        if ($_.Exception.Response -and [int]$_.Exception.Response.StatusCode -eq 404) { throw "Das Karten-Image ist auf GitHub noch nicht veroeffentlicht. Bitte spaeter noch einmal versuchen." }
+                        $ex = $_.Exception; while ($ex.InnerException -and -not $ex.Response) { $ex = $ex.InnerException }
+                        if ($ex.Response -and [int]$ex.Response.StatusCode -eq 404) { throw "Das Karten-Image ist auf GitHub noch nicht veroeffentlicht. Bitte spaeter noch einmal versuchen." }
                         if ((Test-Path $script:zip) -and (Test-Path $script:geprueftDatei)) { $script:sha = (Get-Content $script:geprueftDatei -Raw).Trim() }
                         else { throw "Keine Verbindung zum Internet (GitHub). $($_.Exception.Message)" }
                     }
