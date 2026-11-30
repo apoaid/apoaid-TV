@@ -13,6 +13,7 @@
   header { background: #fff; border-bottom: 4px solid var(--rot); padding: 10px 18px 0; position: sticky; top: 0; z-index: 20; }
   .kopf { display: flex; gap: 12px; align-items: center; }
   .kopf img { height: 38px; }
+  .kopf img.kopf-logo { height: 46px; margin: -2px 4px 2px 0; }
   .kopf h1 { font-size: 20px; margin: 0; flex: 1; }
   .knopf-link { display: inline-block; padding: 8px 14px; border-radius: 10px; background: #e9e4dc; color: #222; text-decoration: none; font-weight: 600; font-size: 14px; }
   .knopf-link:hover { background: #ddd6cb; }
@@ -96,6 +97,8 @@
   .kalender .nr { font-weight: 700; font-size: 12px; display: inline-block; margin-bottom: 2px; }
   .kalender .balken { color: #fff; border-radius: 4px; padding: 0 5px; margin: 1px 0; white-space: nowrap; overflow: hidden;
                       text-overflow: ellipsis; font-size: 11px; line-height: 17px; cursor: pointer; }
+  .kalender .balken b { font-size: 10px; background: rgba(0,0,0,.22); border-radius: 3px; padding: 0 3px; margin-right: 2px; }
+  .kalender .balken.verdraengt { opacity: .5; background-image: repeating-linear-gradient(135deg, rgba(255,255,255,.45) 0 4px, transparent 4px 8px); }
   .legende { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; margin-top: 8px; }
   .legende span { display: flex; gap: 5px; align-items: center; }
   .protokoll { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; max-height: 360px; overflow: auto;
@@ -217,12 +220,13 @@
 
   @media (max-width: 1100px) { .editor { grid-template-columns: 1fr; } .kampagnen { grid-template-columns: 1fr; } }
 </style>
+<link rel="stylesheet" href="/static/tour.css">
 </head>
 <body>
 <header>
   <div class="kopf">
-    <img src="/static/apoaid-icon.svg" alt="">
-    <h1 id="titel">ApoAid TV</h1>
+    <img class="kopf-logo" src="/static/apoaid-tv-logo.svg" alt="ApoAid TV" title="ApoAid TV">
+    <h1 id="titel"></h1>
     <div class="rechts" id="kopf-rechts" hidden>
       <span id="kopf-status"></span>
       <button class="klein" id="kopf-senden" title="Alle Änderungen jetzt an die Bildschirme schicken (sonst zur vollen Stunde)">⟳ Bildschirme jetzt aktualisieren</button>
@@ -283,6 +287,8 @@
     </div>
     <div class="legende" id="kal-legende"></div>
     <div class="kalender" id="kalender"></div>
+    <p class="hinweis" style="margin-top:6px">Farbe = Bildschirm, Zahl = Priorität der Kampagne (1 = höchste). Blass und gestreift:
+      an diesem Tag verdrängt, weil auf demselben Bildschirm den ganzen Tag eine wichtigere Kampagne läuft.</p>
   </section>
   <section>
     <h2>Protokoll
@@ -610,6 +616,16 @@
       <button class="zweit" id="bk-datei-knopf">Backup-Datei von diesem Computer wählen …</button>
       <input type="file" id="bk-datei" accept=".zip" hidden>
     </div>
+    <details id="bk-dav-det" style="margin-top:10px"><summary style="cursor:pointer"><b>Aus einem WebDAV-Konto wiederherstellen</b>
+      <span class="hinweis">(Nextcloud, MagentaCLOUD, HiDrive, GMX/WEB.DE … – auch auf einem neuen PC)</span></summary>
+      <label>WebDAV-Adresse des Backup-Ordners</label><input id="bk-dav-url" placeholder="https://cloud.example.de/remote.php/dav/files/NAME/ApoAidTV/">
+      <div class="gitter2">
+        <div><label>Benutzer</label><input id="bk-dav-benutzer" autocomplete="off"></div>
+        <div><label>Passwort</label><input type="password" id="bk-dav-passwort" autocomplete="new-password"
+          placeholder="leer = gespeichertes Passwort des Backup-Ziels"></div>
+      </div>
+      <div class="knoepfe" style="margin-top:8px"><button class="zweit" id="bk-dav-knopf">Backups in diesem Konto anzeigen</button></div>
+    </details>
     <div id="bk-liste" style="margin-top:8px"></div>
   </section>
   <section style="max-width:760px">
@@ -626,7 +642,7 @@
   </section>
 </div>
 </main>
-<footer><a href="https://github.com/apoaid" target="_blank" rel="noopener" title="ApoAid auf GitHub"><img src="/static/apoaid-logo.svg" alt="ApoAid" onerror="this.replaceWith('ApoAid')"></a> &nbsp;<span id="fuss-version"></span></footer>
+<footer><a href="https://github.com/apoaid/apoaid-TV" target="_blank" rel="noopener" title="ApoAid TV auf GitHub"><img src="/static/apoaid-logo.svg" alt="ApoAid" onerror="this.replaceWith('ApoAid')"></a> &nbsp;<span id="fuss-version"></span></footer>
 
 <div class="dialog" id="dialog" hidden><div class="innen">
   <div class="knoepfe" style="margin-bottom:10px"><strong id="dlg-titel" style="flex:1"></strong><button class="zweit" id="dlg-zu">Schließen</button></div>
@@ -659,5 +675,6 @@
 
 <script src="/static/darstellung.js"></script>
 <script src="/static/app.js"></script>
+<script src="/static/tour.js"></script>
 </body>
 </html>

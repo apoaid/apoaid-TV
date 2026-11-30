@@ -208,13 +208,14 @@ $knopfWeiter.Font = $schriftFett
 $form.AcceptButton = $knopfWeiter
 
 $inhalt = New-Object Windows.Forms.Panel
-$inhalt.Location = New-Object Drawing.Point(0, 92); $inhalt.Size = New-Object Drawing.Size(820, 478)
+$inhalt.Location = New-Object Drawing.Point(0, 92); $inhalt.Size = New-Object Drawing.Size(820, 478); $inhalt.AutoScroll = $true   # zu viel Text (grosse Schrift eingestellt): Rollbalken statt abgeschnitten
 $form.Controls.AddRange(@($inhalt, $kopf, $fuss))
 
 $script:y = 0
 function Leeren($titel, $schritt) {
     foreach ($c in @($inhalt.Controls)) { $c.Dispose() }
     $inhalt.Controls.Clear()
+    $inhalt.AutoScrollPosition = New-Object Drawing.Point(0, 0)
     $kopfTitel.Text = $titel; $kopfSchritt.Text = $schritt
     $script:y = 22
     $knopfZurueck.Visible = $true; $knopfZurueck.Enabled = $true
@@ -292,16 +293,15 @@ $uhr.Start()
 $seiteStart = {
     Leeren "Willkommen bei ApoAid TV" "Schaufenster-Bildschirme fuer Ihre Apotheke"
     $knopfZurueck.Visible = $false
-    Text "Dieses Programm richtet alles fuer Sie ein. Sie muessen nichts ueber Computer wissen - folgen Sie einfach den Schritten." | Out-Null
-    Text "So funktioniert ApoAid TV:" -Fett -abstand 4 | Out-Null
-    Text ("  -  Dieser PC ist die Zentrale (der " + [char]0x201E + "Server" + [char]0x201C + "). Hier gestalten Sie im Internet-Browser, was auf den Bildschirmen zu sehen ist.`n" +
-          "  -  An jedem Fernseher steckt ein kleiner Computer, ein Raspberry Pi. Er holt sich die Inhalte von hier und zeigt sie an.`n" +
-          "  -  Der PC muss nicht immer laufen: die Bildschirme spielen auch weiter, wenn er aus ist.") | Out-Null
-    Text "Was Sie brauchen:" -Fett -abstand 4 | Out-Null
-    Text ("  -  Internet an diesem PC (es werden etwa 1-2 GB geladen)`n" +
-          "  -  pro Bildschirm: einen Raspberry Pi (Modell 3, 4 oder 5) mit Netzteil, eine microSD-Karte (mind. 16 GB) und ein HDMI-Kabel`n" +
-          "  -  einen Kartenleser fuer die microSD-Karte (oft schon im PC oder als kleiner USB-Stecker)`n" +
-          "  -  etwa 20 Minuten Zeit") | Out-Null
+    Text "Dieses Programm richtet alles fuer Sie ein - folgen Sie einfach den Schritten." -abstand 8 | Out-Null
+    Text "So funktioniert ApoAid TV:" -Fett -abstand 2 | Out-Null
+    Text ("  -  Dieser PC ist die Zentrale (der " + [char]0x201E + "Server" + [char]0x201C + "). Hier gestalten Sie im Browser, was die Bildschirme zeigen.`n" +
+          "  -  An jedem Fernseher steckt ein kleiner Computer (Raspberry Pi) und holt sich die Inhalte von hier.`n" +
+          "     Auch ein alter Windows-PC geht: dieses Programm dort ausfuehren (Windows 8.1 oder neuer).`n" +
+          "  -  Der Server muss nicht immer laufen: die Bildschirme spielen auch weiter, wenn er aus ist.") -abstand 8 | Out-Null
+    Text "Was Sie brauchen:" -Fett -abstand 2 | Out-Null
+    Text ("  -  Internet (etwa 1-2 GB werden geladen) und etwa 20 Minuten Zeit`n" +
+          "  -  je Bildschirm: Raspberry Pi 3, 4 oder 5 mit Netzteil, microSD-Karte (ab 16 GB), HDMI-Kabel, Kartenleser") -abstand 8 | Out-Null
     Text "Was moechten Sie tun?" -Fett -abstand 6 | Out-Null
     function Wahl($text) {
         $r = New-Object Windows.Forms.RadioButton
@@ -541,7 +541,8 @@ $seiteServerFertig = {
     Kasten "ApoAid TV ist installiert und startet ab jetzt automatisch mit dem PC. Neue Versionen installiert es von selbst." $gruen | Out-Null
     Text "So oeffnen Sie ApoAid TV:" -Fett -abstand 4 | Out-Null
     Text ("  -  Doppelklick auf " + [char]0x201E + "ApoAid TV" + [char]0x201C + " auf dem Desktop`n" +
-          "  -  oder von jedem PC und Handy im Apotheken-Netz: http://tv.local") | Out-Null
+          "  -  oder von jedem PC und Handy im Apotheken-Netz: http://tv.local`n" +
+          "     (meist reicht es, einfach tv.local in die Adresszeile des Browsers einzugeben)") | Out-Null
     Text "Beim ersten Oeffnen legen Sie ein Passwort fest - bitte gut aufheben." | Out-Null
     Text "Schritt 2: Bildschirme" -Fett -abstand 4 | Out-Null
     Text ("Jetzt bespielen Sie fuer jeden Bildschirm eine SD-Karte. Das geht auch spaeter: auf dem Desktop liegt dafuer " +

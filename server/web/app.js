@@ -1,5 +1,7 @@
 /* ApoAid TV – Verwaltungsoberfläche */
 "use strict";
+/* Kopf: das Logo sagt schon „ApoAid TV“; nur ein eigener Titel (Einstellungen) steht daneben */
+function titelSetzen(t) { $("#titel").textContent = t && t !== "ApoAid TV" ? t : ""; }
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
 const D = window.TVDarstellung;
@@ -97,7 +99,7 @@ const AUFLOESUNGEN = [["", "Auflösung: Standard"], ["1280x720", "HD 1280×720"]
 /* ================================================================ Anmeldung */
 async function start() {
   const st = await (await fetch("/api/status")).json();
-  $("#titel").textContent = st.titel || "ApoAid TV";
+  titelSetzen(st.titel);
   $("#fuss-version").textContent = "Version " + st.version;
   if (!st.angemeldet) return zeigeAnmeldung(st);
   $("#anmeldung").hidden = true;
@@ -314,16 +316,28 @@ function kalender() {
     const tagEnde = new Date(tag); tagEnde.setDate(tag.getDate() + 1);
     const wt = (tag.getDay() + 6) % 7;
     let balken = "";
+    // Alle Einträge des Tages sammeln, dann je Bildschirm nach Priorität ordnen: Eine Kampagne, die den ganzen Tag
+    // läuft, verdrängt auf demselben Bildschirm alle mit niedrigerer Priorität (größere Zahl).
+    const eintr = [];
     kps.forEach((kp) => {
       const s = kp.start ? new Date(kp.start) : new Date(0);
       const e = kp.ohne_ende || !kp.ende ? new Date(8.64e15) : new Date(kp.ende);
       if (s >= tagEnde || e <= tag) return;
       if (kp.tage && kp.tage.length && !kp.tage.includes(wt)) return;
+      const ganz = !kp.von && !kp.bis && s <= tag && e >= tagEnde - 60000;   // „bis 23:59“ zählt als ganzer Tag
       const kl = zielKlienten(kp);
-      if (!kl.length) balken += `<div class="balken" style="background:#bbb" data-kp="${kp.id}" title="${esc(kp.name)} – noch keinem Bildschirm zugeordnet">${esc(kp.name)}</div>`;
-      kl.forEach((k) => {
-        balken += `<div class="balken" style="background:${k.farbe}" data-kp="${kp.id}" title="${esc(kp.name)} auf ${esc(k.name)}${kp.von || kp.bis ? " (" + (kp.von || "0:00") + "–" + (kp.bis || "24:00") + ")" : ""}">${esc(kp.name)}</div>`;
-      });
+      if (!kl.length) eintr.push({ kp, k: null, ganz });
+      kl.forEach((k) => eintr.push({ kp, k, ganz }));
+    });
+    eintr.sort((x, y) => (x.kp.prioritaet || 3) - (y.kp.prioritaet || 3));
+    eintr.forEach(({ kp, k, ganz }) => {
+      const p = kp.prioritaet || 3;
+      const sieger = k && eintr.find((x) => x.k && x.k.id === k.id && x.ganz && (x.kp.prioritaet || 3) < p);
+      const zeit = kp.von || kp.bis ? " (" + (kp.von || "0:00") + "–" + (kp.bis || "24:00") + ")" : "";
+      const titel = k ? `${kp.name} auf ${k.name}${zeit} · Priorität ${p}` +
+          (sieger ? ` – an diesem Tag verdrängt von „${sieger.kp.name}“ (Priorität ${sieger.kp.prioritaet || 3})` : "")
+        : `${kp.name} – noch keinem Bildschirm zugeordnet`;
+      balken += `<div class="balken${sieger ? " verdraengt" : ""}" style="background-color:${k ? k.farbe : "#bbb"}" data-kp="${kp.id}" title="${esc(titel)}"><b>${p}</b> ${esc(kp.name)}</div>`;
     });
     html += `<div class="tag ${tag.getMonth() !== monat ? "fremd" : ""} ${+tag === +heute ? "heute" : ""}"><span class="nr">${tag.getDate()}</span>${balken}</div>`;
   }
@@ -1230,7 +1244,7 @@ $("#ein-speichern").onclick = async () => {
   try {
     const r = await api("/api/einstellungen", d);
     meldung($("#ein-msg"), "Gespeichert.");
-    await laden(); einstellungen(); $("#titel").textContent = A.einstellungen.titel;
+    await laden(); einstellungen(); titelSetzen(A.einstellungen.titel);
     if (r.neu_rechnen_empfohlen && confirm("Auflösung oder Ausrichtung geändert. Alle Medien jetzt passend neu umwandeln? (Das kann bei vielen Videos dauern.)")) {
       await api("/api/medien/neu_rechnen", {}); waehle("upload");
     }
@@ -1338,21 +1352,38 @@ $("#bk-jetzt").onclick = async () => {
   catch (e) { meldung($("#bk-msg"), e.message, "fehler"); }
 };
 $("#bk-download").onclick = () => { meldung($("#bk-msg"), "Das Backup wird erstellt und gleich heruntergeladen – je nach Menge der Medien kann das etwas dauern."); };
-async function bkZurueck(quelle) {
+async function bkZurueck(quelle, webdav) {
   if (!confirm("Backup jetzt zurückspielen?\n\nDer aktuelle Stand (Medien, Layouts, Kampagnen, Einstellungen, Passwort) wird durch das Backup ersetzt. " +
                "Er wird nicht gelöscht, sondern im Datenordner beiseitegelegt.")) return;
-  try { await api("/api/sicherung/wiederherstellen", { quelle }); bkLive.warte = true; meldung($("#bk-msg"), "Wiederherstellung läuft …"); await laden(); }
+  try { await api("/api/sicherung/wiederherstellen", { quelle, webdav }); bkLive.warte = true; meldung($("#bk-msg"), "Wiederherstellung läuft …"); await laden(); }
   catch (e) { meldung($("#bk-msg"), e.message, "fehler"); }
 }
 $("#bk-zurueck").onclick = () => { const q = $("#bk-quelle").value.trim().replace(/^"|"$/g, ""); if (!q) return meldung($("#bk-msg"), "Bitte den Pfad der Backup-Datei angeben.", "fehler"); bkZurueck(q); };
+/* Wiederherstellen aus einem beliebigen WebDAV-Konto (z. B. nach dem Umzug auf einen neuen PC) */
+$("#bk-dav-det").ontoggle = () => {
+  if (!$("#bk-dav-det").open || $("#bk-dav-url").value) return;
+  $("#bk-dav-url").value = $("#bk-webdav-url").value; $("#bk-dav-benutzer").value = $("#bk-webdav-benutzer").value;
+};
+$("#bk-dav-knopf").onclick = async () => {
+  const webdav = { url: $("#bk-dav-url").value.trim(), benutzer: $("#bk-dav-benutzer").value.trim(), passwort: $("#bk-dav-passwort").value };
+  if (!/^https?:[/][/]/.test(webdav.url)) return meldung($("#bk-msg"), "Bitte die WebDAV-Adresse angeben (beginnt mit https://).", "fehler");
+  $("#bk-liste").innerHTML = '<span class="hinweis">Wird gesucht …</span>';
+  try {
+    const r = await api("/api/sicherung/liste", { webdav });
+    bkListeZeigen(r.liste, "In diesem Konto liegt unter dieser Adresse kein ApoAid-TV-Backup.", webdav);
+  } catch (e) { $("#bk-liste").innerHTML = ""; meldung($("#bk-msg"), e.message, "fehler"); }
+};
+function bkListeZeigen(liste, leer, webdav) {
+  $("#bk-liste").innerHTML = liste.length ? liste.map((b, i) => `<div class="bk-zeile"><span title="${esc(b.ort)}">${esc(b.name)}</span><span class="hinweis" style="flex:none">${mb(b.groesse)}</span>
+      <button class="zweit klein" data-i="${i}">Zurückspielen</button></div>`).join("") : `<span class="hinweis">${leer}</span>`;
+  $$("#bk-liste [data-i]").forEach((b) => (b.onclick = () => { const o = liste[+b.dataset.i].ort; $("#bk-quelle").value = webdav ? "" : o; bkZurueck(o, webdav); }));
+}
 $("#bk-liste-knopf").onclick = async () => {
   $("#bk-liste").innerHTML = '<span class="hinweis">Wird gesucht …</span>';
   try {
     await bkSpeichern();
     const r = await api("/api/sicherung/liste", {});
-    $("#bk-liste").innerHTML = r.liste.length ? r.liste.map((b, i) => `<div class="bk-zeile"><span title="${esc(b.ort)}">${esc(b.name)}</span><span class="hinweis" style="flex:none">${mb(b.groesse)}</span>
-        <button class="zweit klein" data-i="${i}">Zurückspielen</button></div>`).join("") : '<span class="hinweis">Am eingestellten Ziel liegt noch kein Backup.</span>';
-    $$("#bk-liste [data-i]").forEach((b) => (b.onclick = () => { $("#bk-quelle").value = r.liste[+b.dataset.i].ort; bkZurueck(r.liste[+b.dataset.i].ort); }));
+    bkListeZeigen(r.liste, "Am eingestellten Ziel liegt noch kein Backup.");
   } catch (e) { $("#bk-liste").innerHTML = ""; meldung($("#bk-msg"), e.message, "fehler"); }
 };
 $("#bk-datei-knopf").onclick = () => $("#bk-datei").click();

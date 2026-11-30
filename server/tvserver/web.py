@@ -702,11 +702,11 @@ def bauen(app):
                 if pfad == "/api/sicherung/testen":
                     return {"ok": True, "text": s.testen()}
                 if pfad == "/api/sicherung/liste":
-                    return {"ok": True, "liste": s.liste()}
+                    return {"ok": True, "liste": s.liste(d.get("webdav") or None)}
                 if pfad == "/api/sicherung/wiederherstellen":
                     if not (d.get("quelle") or "").strip():
                         raise Fehler("Bitte den Pfad der Backup-Datei angeben")
-                    s.zurueck_im_hintergrund(d["quelle"].strip())
+                    s.zurueck_im_hintergrund(d["quelle"].strip(), webdav=d.get("webdav") or None)
                     return
             except sicherung.Fehler as x:
                 raise Fehler(str(x))

@@ -14,6 +14,47 @@ Fernsehern zeigen die Kampagnen. Bedienung im Browser unter **http://tv.local**,
  └─────────────────────────────┘              └──────────────────────────────────────┘
 ```
 
+## So sieht ApoAid TV aus
+
+Beim ersten Anmelden fragt ApoAid TV „Neu hier?“ und führt auf Wunsch in etwa fünf Minuten durch alles, mit
+kleinen Animationen. Später startet **? Tour** oben rechts die Führung wieder.
+
+![Neu hier? – die geführte Tour startet auf Wunsch beim ersten Anmelden](doku/bilder/oberflaeche-tour-frage.png)
+
+**Übersicht:** Alle Bildschirme auf einen Blick: was sie gerade zeigen, Speicher, Auflösung, Hoch- oder Querformat,
+Bildschirmfoto auf Knopfdruck. Raspberry Pis und Windows-PCs stehen nebeneinander.
+
+![Übersicht mit vier Bildschirmen](doku/bilder/oberflaeche-uebersicht.png)
+
+**Kalender:** Jede Farbe ist ein Bildschirm, die Zahl ist die Priorität. Überschneiden sich Kampagnen, gewinnt die
+wichtigere. Was verdrängt wird, erscheint blass und gestreift, hier das Dauerprogramm während der Grippeimpfung.
+
+![Kalender mit Prioritäten](doku/bilder/oberflaeche-kalender.png)
+
+**Upload:** Bilder, Videos und PDFs in den Rahmen ziehen. Der Server rechnet alles passend für die Fernseher um.
+
+![Upload und Mediathek](doku/bilder/oberflaeche-upload.png)
+
+**Layout:** Medien auf die Fläche ziehen, Größe und Ausschnitt wählen, Text darübersetzen. Was man hier sieht,
+zeigt der Fernseher genauso.
+
+![Layout-Editor](doku/bilder/oberflaeche-layout.png)
+
+**Fotokollage:** Ein Haken macht aus einem Layout eine Diashow mit 20 Übergängen.
+
+![Fotokollage mit erklärender Tour](doku/bilder/oberflaeche-tour-kollage.png)
+
+**Kampagne:** Layouts per Doppelklick aus dem Vorrat holen, Zeitraum, Priorität und Bildschirme wählen, fertig.
+
+![Kampagne mit Priorität und Layout-Vorrat](doku/bilder/oberflaeche-kampagne.png)
+
+Die Tour hebt jeden Bereich hervor und erklärt ihn, zum Beispiel wie ein Medium auf die Fläche gezogen wird:
+
+![Tour: Medien auf die Fläche ziehen](doku/bilder/oberflaeche-tour-ziehen.png)
+
+<sub>Alle Plakate und Bildschirme auf diesen Bildern sind erfunden. Die Bilder entstehen mit `tools/demo/shots.py`
+aus einem Demo-Server (`tools/demo/demo.py`, Passwort `demo123`).</sub>
+
 ## Einrichten mit einem Klick (Windows, für Laien)
 
 **[ApoAidTV-Setup.exe herunterladen](https://github.com/apoaid/apoaid-tv/releases/download/setup/ApoAidTV-Setup.exe)**
@@ -208,13 +249,13 @@ könnte den Bildschirmen auch ein falsches Programm schicken – das Apothekenne
 
 | Reiter | Inhalt |
 |--------|--------|
-| **Übersicht** | Bildschirme mit Status, **Speicher-Füllstand**, **Warnung bei zu hoher Auflösung für den jeweiligen Pi**, Verbindungsdauer, aktueller Kampagne, Temperatur, **Auflösung und Ausrichtung je Bildschirm**, Ton (Standard aus), Bildschirmfoto (öffnet sich nach wenigen Sekunden groß), „Name zeigen“, Neustart; Gruppen; **Monatskalender** (Farbe je Bildschirm); Protokoll |
+| **Übersicht** | Bildschirme mit Status, **Speicher-Füllstand**, **Warnung bei zu hoher Auflösung für den jeweiligen Pi**, Verbindungsdauer, aktueller Kampagne, Temperatur, **Auflösung und Ausrichtung je Bildschirm**, Ton (Standard aus), Bildschirmfoto (öffnet sich nach wenigen Sekunden groß), „Name zeigen“, Neustart; Gruppen; **Monatskalender** (Farbe je Bildschirm, Zahl = Priorität, verdrängte Kampagnen blass und gestreift); Protokoll |
 | **Upload** | Drag-&-Drop-Feld für Bilder, Videos und **PDFs** (jede Seite wird ein Bild), Fortschritt beim Hochladen und Umwandeln, Mediathek; **Bilder und Videos um 90° drehen** (wird neu umgewandelt, Rahmen in den Layouts drehen mit) |
 | **Layout** | Format quer/hoch; Bilder, Videos und PDF-Seiten aus der Mediathek auf die Fläche ziehen, verschieben, an den Ecken vergrößern (Seitenverhältnis bleibt, Umschalt = frei); **Ausschnitt wählen** (nur einen Teil eines Bildes/einer PDF-Seite zeigen); Füllen/Einpassen/Strecken mit Erklärung; Texte; Hintergrundfarbe oder **Hintergrundbild**; **Fotokollage**: Haken setzen, Sekunden je Foto, Übergang (20 Arten, z. B. Überblenden, Schieben, Wischen, Kreis, Zoom, langsamer Zoom, oder zufällig) und Reihenfolge (wie im Streifen oder jeden Tag neu gemischt). Fotos, PDF-Seiten und Videos lassen sich mischen, Videos laufen in voller Länge, Texte bleiben stehen; **Mehrfachauswahl**: Fenster mit allen Medien, die Reihenfolge der Klicks wird die Reihenfolge der Kollage; Vorschau |
 | **Kampagne** | Layouts aus dem **Vorrat mit Miniaturen** (sortiert nach Name oder Erstellungsdatum; Doppelklick oder markieren + „Hinzufügen“), Reihenfolge per Ziehen, Dauer oder „bis Videoende“, Beginn/Ende oder **ohne Ablaufdatum**, Wochentage/Uhrzeiten, Bildschirme und Gruppen; **Priorität 1–5** (laufen mehrere Kampagnen, zeigt der Bildschirm nur die wichtigste) und **endlos wiederholen** (sonst ein Durchlauf, danach die nächste Priorität); **„Jetzt an Bildschirme senden“** (sonst zur vollen Stunde). Gelöschte Kampagnen verschwinden sofort von den Bildschirmen. |
 | **Einstellungen** | **Backup** (siehe unten), Standard-Auflösung und -Ausrichtung (je Bildschirm in der Übersicht änderbar), **Standardbild für Quer- und Hochformat** (Auswahl mit Miniaturen), wenn keine Kampagne läuft (sonst Logo mit Uhrzeit), Full-HD-Fassung, Standarddauer, stündliches Senden, Passwort |
 
-Oben rechts im Kopf: **„Bildschirme jetzt aktualisieren“** schickt alle Änderungen sofort an die Bildschirme.
+Oben rechts im Kopf: **„Bildschirme jetzt aktualisieren“** schickt alle Änderungen sofort an die Bildschirme, **„? Tour“** startet die geführte Tour.
 
 ## Backup
 
@@ -231,8 +272,9 @@ Fassungen), Layouts, Kampagnen, Bildschirme, Einstellungen und Passwort.
   installieren und den synchronisierten Ordner als Ziel angeben. Eine direkte Anbindung bräuchte eine eigene
   App-Registrierung bei Dropbox/Google und wäre für Apotheken unnötig kompliziert.
 * **„Backup auf diesen Computer herunterladen“** speichert es im Download-Ordner des Computers, an dem man sitzt.
-* **Wiederherstellen:** Pfad der Backup-Datei angeben, ein Backup am Ziel auswählen oder eine Datei vom eigenen
-  Computer hochladen. Der bisherige Stand wird **nicht gelöscht**, sondern im Datenordner unter
+* **Wiederherstellen:** Pfad der Backup-Datei angeben, ein Backup am Ziel auswählen, eine Datei vom eigenen
+  Computer hochladen oder ein Backup direkt aus einem **WebDAV-Konto** holen (Adresse, Benutzer, Passwort eingeben;
+  das geht auch auf einem neuen PC, auf dem noch kein Backup-Ziel eingestellt ist). Der bisherige Stand wird **nicht gelöscht**, sondern im Datenordner unter
   `vor-wiederherstellung-<Zeit>` beiseitegelegt. Ein Backup lässt sich so auch auf einen neuen PC umziehen;
   die Bildschirme finden ihn von selbst wieder.
 * Liegt das letzte Backup **mehr als 5 Tage** zurück oder ist das letzte fehlgeschlagen, erscheint oben ein roter

@@ -228,13 +228,27 @@ class Sicherung:
         except Fehler as x:
             self.ergebnis = {"art": "backup", "ok": False, "zeit": time.time(), "text": f"Backup fehlgeschlagen: {x}"}
 
-    def zurueck_im_hintergrund(self, quelle, danach_entfernen=False):
+    def _webdav_zugang(self, webdav):
+        """Zugang für die Wiederherstellung: eigenes WebDAV-Konto (z. B. auf einem neuen PC) oder das eingestellte Ziel.
+        Bleibt das Passwort leer und ist es dieselbe Adresse wie beim Backup-Ziel, gilt das gespeicherte Passwort."""
+        e = self.einstellungen()
+        if not webdav:
+            return e
+        z = {"webdav_url": (webdav.get("url") or "").strip(), "webdav_benutzer": (webdav.get("benutzer") or "").strip(),
+             "webdav_passwort": webdav.get("passwort") or ""}
+        if z["webdav_url"] and not z["webdav_url"].endswith("/"):
+            z["webdav_url"] += "/"
+        if not z["webdav_passwort"] and z["webdav_url"] == e.get("webdav_url") and z["webdav_benutzer"] == e.get("webdav_benutzer"):
+            z["webdav_passwort"] = e.get("webdav_passwort") or ""
+        return z
+
+    def zurueck_im_hintergrund(self, quelle, danach_entfernen=False, webdav=None):
         if self.lauf:
             raise Fehler("Es läuft schon ein Backup oder eine Wiederherstellung")
 
         def los():
             try:
-                r = self.wiederherstellen(quelle, self.bei_wiederhergestellt)
+                r = self.wiederherstellen(quelle, self.bei_wiederhergestellt, webdav)
                 self.ergebnis = {"art": "wiederherstellen", "ok": True, "zeit": time.time(),
                                  "text": "Backup vom " + time.strftime("%d.%m.%Y %H:%M", time.localtime(r["zeit"] or 0)) +
                                          " ist zurückgespielt. Der bisherige Stand liegt in " + r["beiseite"]}
@@ -295,11 +309,11 @@ class Sicherung:
             except OSError:
                 pass
 
-    def liste(self):
-        """Backups am eingestellten Ziel (für die Wiederherstellung)."""
+    def liste(self, webdav=None):
+        """Backups am eingestellten Ziel bzw. im angegebenen WebDAV-Konto (für die Wiederherstellung)."""
         e = self.einstellungen()
-        if e["art"] == "webdav":
-            dav = WebDAV(e)
+        if webdav or e["art"] == "webdav":
+            dav = WebDAV(self._webdav_zugang(webdav))
             return [{"name": n, "groesse": g, "ort": dav.url + n} for n, g in dav.liste()]
         ordner = e["ordner"] or desktop()
         self._smb_anmelden(ordner, e)
@@ -324,7 +338,7 @@ class Sicherung:
         return f"Ordner {ordner} ist beschreibbar."
 
     # ------------------------------------------------------------ Zurückspielen
-    def wiederherstellen(self, quelle, bei_fertig=None):
+    def wiederherstellen(self, quelle, bei_fertig=None, webdav=None):
         """quelle: Pfad einer Backup-Datei (lokal, Netzwerkfreigabe) oder WebDAV-Adresse."""
         if not self.sperre.acquire(blocking=False):
             raise Fehler("Es läuft schon ein Backup oder eine Wiederherstellung")
@@ -336,7 +350,7 @@ class Sicherung:
                 tmp = os.path.join(daten.ORDNER, "backup-tmp", "zurueck.zip")
                 os.makedirs(os.path.dirname(tmp), exist_ok=True)
                 self.lauf["text"] = "Backup wird heruntergeladen …"
-                WebDAV(e).herunterladen(quelle, tmp, lambda f: self.lauf.update(fortschritt=f))
+                WebDAV(self._webdav_zugang(webdav)).herunterladen(quelle, tmp, lambda f: self.lauf.update(fortschritt=f))
                 pfad = tmp
             else:
                 pfad = quelle.strip().strip('"')

@@ -1,0 +1,148 @@
+/* ApoAid TV – geführte Tour (tour.js) */
+#tour-deck { position: fixed; inset: 0; z-index: 900; background: transparent; }
+#tour-loch { position: fixed; z-index: 901; border-radius: 12px; pointer-events: none;
+  box-shadow: 0 0 0 4px rgba(226, 0, 26, .85), 0 0 0 200vmax rgba(18, 22, 28, .62);
+  transition: left .35s ease, top .35s ease, width .35s ease, height .35s ease; }
+#tour-karte { position: fixed; z-index: 902; width: 440px; max-width: calc(100vw - 20px); max-height: calc(100vh - 20px);
+  overflow: auto; background: #fff; border-radius: 14px; padding: 16px 18px 14px; box-shadow: 0 12px 40px rgba(0,0,0,.35);
+  font-size: 14px; line-height: 1.5; transition: left .35s ease, top .35s ease; }
+#tour-karte.t-mitte { width: 540px; }
+#tour-karte.t-wackel { animation: t-wackel .4s; }
+@keyframes t-wackel { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+#tour-karte h3 { margin: 6px 0 8px; font-size: 18px; color: var(--rot, #c8102e); }
+#tour-karte ul, #tour-karte ol { margin: 6px 0; padding-left: 20px; }
+#tour-karte li { margin: 3px 0; }
+.t-kopf { display: flex; align-items: center; gap: 8px; }
+.t-kap { flex: 1; display: flex; flex-wrap: wrap; gap: 4px; }
+.t-kap span { font-size: 11px; padding: 1px 7px; border-radius: 9px; background: #f1ede7; color: #8a847b; }
+.t-kap span.an { background: var(--rot, #c8102e); color: #fff; font-weight: 700; }
+.t-zu { background: none; color: #777; border: 0; font-size: 18px; padding: 0 4px; cursor: pointer; min-width: 0; }
+.t-fuss { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+.t-nr { flex: 1; color: #999; font-size: 12px; }
+
+#tour-frage { position: fixed; inset: 0; z-index: 950; background: rgba(18, 22, 28, .55); display: flex;
+  align-items: center; justify-content: center; }
+#tour-frage .t-box { background: #fff; border-radius: 16px; padding: 22px 26px; width: 460px; max-width: calc(100vw - 30px);
+  text-align: center; box-shadow: 0 16px 50px rgba(0,0,0,.4); animation: t-rein .35s ease; }
+#tour-frage img { height: 74px; }
+#tour-frage h3 { font-size: 24px; margin: 8px 0 6px; }
+#tour-frage .knoepfe { justify-content: center; margin: 14px 0 6px; }
+@keyframes t-rein { from { transform: translateY(20px) scale(.96); opacity: 0; } }
+
+/* ---------------- Bühne für die kleinen Animationen */
+.t-buehne { position: relative; height: 170px; margin: 6px 0 10px; border-radius: 10px; background: #f4f1ec; overflow: hidden; }
+.t-foto { position: absolute; border-radius: 4px; overflow: hidden; }
+.t-foto i { position: absolute; left: 12%; height: 9%; background: rgba(255,255,255,.85); border-radius: 2px; }
+.t-foto i:first-child { top: 38%; width: 55%; height: 13%; }
+.t-foto i:last-child { top: 58%; width: 38%; }
+.t-zeiger { position: absolute; width: 22px; height: 22px; z-index: 5; filter: drop-shadow(0 1px 1px rgba(0,0,0,.3)); }
+
+/* Upload: Datei fliegt in den Rahmen, Balken läuft, Miniatur erscheint (6 s) */
+.t-upload .t-ablage { position: absolute; left: 150px; right: 14px; top: 14px; bottom: 14px; border: 3px dashed #c9c1b5;
+  border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #8a847b;
+  animation: t-ablage 6s infinite; }
+.t-upload .t-balken { width: 60%; height: 8px; background: #e6e1d9; border-radius: 4px; margin-top: 10px; overflow: hidden; opacity: 0;
+  animation: t-balken-an 6s infinite; }
+.t-upload .t-balken div { height: 100%; width: 0; background: #1f6fd1; animation: t-balken 6s infinite; }
+.t-upload .t-datei { position: absolute; left: 22px; top: 50px; width: 78px; height: 64px; background: #fff; border-radius: 6px;
+  box-shadow: 0 2px 6px rgba(0,0,0,.2); font-size: 10px; text-align: center; padding-top: 8px; box-sizing: border-box;
+  animation: t-datei 6s infinite; }
+.t-upload .t-datei b { display: block; font-size: 16px; color: #1f6fd1; }
+.t-upload .t-zeiger { left: 70px; top: 90px; animation: t-zeiger-up 6s infinite; }
+.t-upload .t-fertig { position: absolute; left: 50%; margin-left: 30px; top: 40px; width: 120px; text-align: center; opacity: 0;
+  animation: t-fertig 6s infinite; font-size: 11px; color: var(--ok, #1e8e3e); }
+.t-upload .t-fertig .t-foto { position: relative; width: 120px; height: 68px; margin-bottom: 4px; }
+@keyframes t-datei { 0%, 8% { transform: none; opacity: 1; } 38% { transform: translate(230px, 0) scale(.9); opacity: 1; }
+  45%, 100% { transform: translate(230px, 0) scale(.4); opacity: 0; } }
+@keyframes t-zeiger-up { 0%, 8% { transform: none; opacity: 1; } 38% { transform: translate(230px, 0); opacity: 1; } 50%, 100% { transform: translate(230px, 20px); opacity: 0; } }
+@keyframes t-ablage { 0%, 25% { border-color: #c9c1b5; background: transparent; } 32%, 42% { border-color: #e2001a; background: #fde8eb; }
+  50%, 100% { border-color: #c9c1b5; background: transparent; } }
+@keyframes t-balken-an { 0%, 44% { opacity: 0; } 46%, 72% { opacity: 1; } 76%, 100% { opacity: 0; } }
+@keyframes t-balken { 0%, 45% { width: 0; } 72%, 100% { width: 100%; } }
+@keyframes t-fertig { 0%, 74% { opacity: 0; transform: scale(.8); } 80%, 96% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+
+/* Layout: Medium aus der Palette auf die Fläche ziehen, dann größer ziehen (6 s) */
+.t-ziehen .t-flaeche { position: absolute; left: 14px; top: 14px; width: 250px; height: 141px; background: #fff;
+  border-radius: 4px; box-shadow: inset 0 0 0 1px #ddd; }
+.t-ziehen .t-ziel { position: absolute; left: 40px; top: 30px; width: 90px; height: 51px; opacity: 0; outline: 2px solid #f5b400;
+  animation: t-ziel 6s infinite; }
+.t-ziehen .t-ziel .t-foto { inset: 0; }
+.t-ziehen .t-ziel em { position: absolute; right: -5px; bottom: -5px; width: 9px; height: 9px; background: #f5b400; border-radius: 2px; }
+.t-ziehen .t-palette { position: absolute; right: 14px; top: 14px; bottom: 14px; width: 92px; }
+.t-ziehen .t-palette .t-foto { position: absolute; left: 6px; width: 80px; height: 45px; }
+.t-ziehen .t-palette .t-foto:nth-child(1) { top: 0; } .t-ziehen .t-palette .t-foto:nth-child(2) { top: 50px; }
+.t-ziehen .t-palette .t-foto:nth-child(3) { top: 100px; }
+.t-ziehen .t-greif { animation: t-greif 6s infinite; z-index: 3; }
+.t-ziehen .t-zeiger { right: 40px; top: 78px; animation: t-zeiger-ziehen 6s infinite; }
+@keyframes t-greif { 0%, 10% { transform: none; opacity: 1; box-shadow: none; } 14% { transform: scale(1.06); box-shadow: 0 4px 10px rgba(0,0,0,.3); }
+  42% { transform: translate(-252px, -18px) scale(1.06); opacity: 1; } 46%, 96% { transform: translate(-252px, -18px); opacity: 0; } 100% { opacity: 0; } }
+@keyframes t-zeiger-ziehen { 0%, 10% { transform: none; } 42% { transform: translate(-252px, -18px); } 50% { transform: translate(-252px, -18px); }
+  60% { transform: translate(-200px, 6px); } 78% { transform: translate(-150px, 30px); } 96%, 100% { transform: translate(-150px, 30px); opacity: 1; } }
+@keyframes t-ziel { 0%, 43% { opacity: 0; width: 90px; height: 51px; } 46%, 58% { opacity: 1; width: 90px; height: 51px; }
+  78%, 94% { opacity: 1; width: 150px; height: 84px; } 100% { opacity: 0; width: 150px; height: 84px; } }
+
+/* Fotokollage: Fotos wechseln mit verschiedenen Übergängen (8 s) */
+.t-kollage .t-tv { position: absolute; left: 50%; top: 12px; width: 200px; height: 113px; margin-left: -100px; background: #111;
+  border-radius: 4px; overflow: hidden; box-shadow: 0 0 0 5px #222; }
+.t-kollage .t-tv .t-foto { inset: 0; border-radius: 0; }
+.t-kollage .k1 { animation: t-k1 8s infinite; } .t-kollage .k2 { animation: t-k2 8s infinite; }
+.t-kollage .k3 { animation: t-k3 8s infinite; } .t-kollage .k4 { animation: t-k4 8s infinite; }
+.t-kollage .t-ueb { position: absolute; left: 6px; bottom: 5px; z-index: 3; font-size: 10px; color: #fff; background: rgba(0,0,0,.45);
+  border-radius: 3px; padding: 0 5px; opacity: 0; animation: t-ueb 8s infinite; }
+.t-kollage .u2 { animation-delay: 2s; } .t-kollage .u3 { animation-delay: 4s; } .t-kollage .u4 { animation-delay: 6s; }
+@keyframes t-ueb { 0%, 24% { opacity: 1; } 25%, 100% { opacity: 0; } }
+@keyframes t-k1 { 0%, 20% { opacity: 1; } 25%, 95% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes t-k2 { 0%, 20% { transform: translateX(100%); } 25%, 45% { transform: none; } 50%, 100% { transform: translateX(-100%); opacity: 0; } }
+@keyframes t-k3 { 0%, 45% { clip-path: circle(0 at 50% 50%); } 50%, 70% { clip-path: circle(75% at 50% 50%); } 75%, 100% { clip-path: circle(75% at 50% 50%); opacity: 0; } }
+@keyframes t-k4 { 0%, 70% { opacity: 0; transform: scale(1); } 75% { opacity: 1; transform: scale(1); } 95% { opacity: 1; transform: scale(1.25); } 100% { opacity: 0; } }
+.t-kollage .t-streifen { position: absolute; left: 0; right: 0; bottom: 8px; display: flex; justify-content: center; gap: 6px; }
+.t-kollage .t-streifen div { position: relative; width: 50px; height: 28px; }
+.t-kollage .t-streifen .t-foto { inset: 0; }
+.t-kollage .t-streifen b { position: absolute; left: 2px; top: 1px; z-index: 2; font-size: 9px; color: #fff; background: rgba(0,0,0,.5); border-radius: 3px; padding: 0 3px; }
+.t-kollage .t-streifen div { animation: t-streif 8s infinite; }
+.t-kollage .t-streifen div:nth-child(2) { animation-delay: 2s; } .t-kollage .t-streifen div:nth-child(3) { animation-delay: 4s; }
+.t-kollage .t-streifen div:nth-child(4) { animation-delay: 6s; }
+@keyframes t-streif { 0%, 24% { outline: 2px solid #e2001a; } 25%, 100% { outline: 0 solid transparent; } }
+
+/* Kampagne: Doppelklick auf eine Miniatur hängt das Layout an die Folge an (5 s) */
+.t-doppel .t-vorrat { position: absolute; left: 14px; right: 14px; top: 12px; height: 52px; }
+.t-doppel .t-vorrat .t-foto { position: absolute; top: 0; width: 88px; height: 50px; }
+.t-doppel .t-vorrat .t-foto:nth-child(1) { left: 20px; } .t-doppel .t-vorrat .t-foto:nth-child(2) { left: 130px; }
+.t-doppel .t-vorrat .t-foto:nth-child(3) { left: 240px; }
+.t-doppel .t-wahl { animation: t-wahl 5s infinite; }
+.t-doppel .t-folge { position: absolute; left: 14px; right: 14px; top: 78px; }
+.t-doppel .t-folge > div { display: flex; align-items: center; gap: 8px; height: 34px; background: #fff; border-radius: 6px;
+  padding: 0 8px; margin-bottom: 4px; font-size: 12px; }
+.t-doppel .t-folge .t-foto { position: relative; width: 44px; height: 25px; flex: none; }
+.t-doppel .t-neu { animation: t-neu 5s infinite; }
+.t-doppel .t-zeiger { left: 190px; top: 34px; animation: t-zeiger-dk 5s infinite; }
+.t-doppel .t-klick { position: absolute; left: 186px; top: 30px; width: 10px; height: 10px; border-radius: 50%;
+  border: 2px solid #e2001a; opacity: 0; animation: t-klick 5s infinite; }
+@keyframes t-zeiger-dk { 0% { transform: translate(120px, 60px); } 25%, 100% { transform: none; } }
+@keyframes t-klick { 0%, 30% { opacity: 0; transform: scale(.5); } 33% { opacity: 1; transform: scale(1); } 37% { opacity: 0; transform: scale(2.5); }
+  39% { opacity: 1; transform: scale(1); } 44%, 100% { opacity: 0; transform: scale(2.5); } }
+@keyframes t-wahl { 0%, 30% { outline: 0 solid transparent; } 33%, 90% { outline: 3px solid #e2001a; } 100% { outline: 0 solid transparent; } }
+@keyframes t-neu { 0%, 44% { opacity: 0; transform: translateY(-40px) scale(.9); } 56%, 92% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+
+/* Priorität: Dauerprogramm (5) wird während der Sonderaktion (1) verdrängt (6 s) */
+.t-prio { padding: 12px 14px; box-sizing: border-box; height: 176px; }
+.t-prio .t-zeile { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.t-prio label { width: 96px; flex: none; font-size: 11px; color: #5b5b5b; text-align: right; }
+.t-prio .t-bahn { position: relative; flex: 1; height: 24px; background: #fff; border-radius: 5px; }
+.t-prio .t-kp { position: absolute; top: 0; bottom: 0; border-radius: 5px; color: #fff; font-size: 11px; line-height: 24px;
+  padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-sizing: border-box; }
+.t-prio .p5 { background: #1f6fd1; } .t-prio .p1 { background: #e2001a; }
+.t-prio .t-ergebnis { margin-top: 14px; } .t-prio .t-ergebnis label { font-weight: 700; color: #1b1b1b; }
+.t-prio .t-ergebnis .t-kp { opacity: .15; }
+.t-prio .t-ergebnis .t-kp:nth-of-type(1) { animation: t-seg1 6s infinite; }
+.t-prio .t-ergebnis .t-kp:nth-of-type(2) { animation: t-seg2 6s infinite; }
+.t-prio .t-ergebnis .t-kp:nth-of-type(3) { animation: t-seg3 6s infinite; }
+.t-prio .t-jetzt { position: absolute; top: -5px; bottom: -5px; width: 2px; background: #1b1b1b; left: 0; animation: t-jetzt 6s infinite linear; }
+@keyframes t-jetzt { from { left: 0; } to { left: 100%; } }
+@keyframes t-seg1 { 0%, 37% { opacity: 1; } 38%, 100% { opacity: .15; } }
+@keyframes t-seg2 { 0%, 37% { opacity: .15; } 38%, 69% { opacity: 1; } 70%, 100% { opacity: .15; } }
+@keyframes t-seg3 { 0%, 69% { opacity: .15; } 70%, 100% { opacity: 1; } }
+.t-prio .t-tage { display: flex; margin-left: 104px; font-size: 10px; color: #999; }
+.t-prio .t-tage span { flex: 1; text-align: center; }
+
+@media (prefers-reduced-motion: reduce) { .t-buehne *, .t-buehne *::after { animation: none !important; } }
