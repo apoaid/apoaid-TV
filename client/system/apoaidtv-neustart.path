@@ -1,0 +1,8 @@
+[Unit]
+Description=ApoAid TV – Neustart auf Wunsch des Servers
+
+[Path]
+PathExists=/run/apoaidtv/neustart
+
+[Install]
+WantedBy=multi-user.target

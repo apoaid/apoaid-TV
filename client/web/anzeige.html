@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="de" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<title>ApoAid TV</title>
+<style>
+  :root { --rot: #c8102e; --hg: #f2efea; --gruen: #12A150; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; cursor: none;
+               font-family: system-ui, "Segoe UI", Roboto, "Liberation Sans", "DejaVu Sans", sans-serif; }
+  #dreh { position: absolute; left: 0; top: 0; width: 100vw; height: 100vh; overflow: hidden; transform-origin: 0 0; }
+  .ebene { position: absolute; inset: 0; opacity: 0; transition: opacity .6s ease; overflow: hidden; }
+  .ebene.an { opacity: 1; }
+  .seite { position: absolute; inset: 0; display: none; }
+  .seite.an { display: flex; }
+  /* Einrichtung / Suche: helles Design wie der Notdienst-Navigator */
+  .hell { background: var(--hg); color: #1b1b1b; flex-direction: column; }
+  .hell header { background: #fff; border-bottom: .6vh solid var(--rot); padding: 2.2vh 3vw; display: flex; align-items: center; gap: 1.5vw; }
+  .hell header img { height: 6vh; }
+  .hell header h1 { margin: 0; font-size: 3.6vh; }
+  .hell main { flex: 1; display: flex; gap: 4vw; align-items: center; justify-content: center; padding: 3vh 5vw; }
+  .karte { background: #fff; border-radius: 2vh; padding: 4vh 3.5vw; box-shadow: 0 .3vh 1.2vh rgba(0,0,0,.08); }
+  .schritte { font-size: 3vh; line-height: 1.5; max-width: 52vw; }
+  .schritte h2 { font-size: 4.2vh; margin: 0 0 2.5vh; }
+  .schritt { display: flex; gap: 1.6vw; margin: 2.2vh 0; align-items: flex-start; }
+  .nr { background: var(--rot); color: #fff; border-radius: 50%; width: 5vh; height: 5vh; flex: none; display: grid; place-items: center; font-weight: 700; font-size: 2.8vh; }
+  .wert { font-family: ui-monospace, "DejaVu Sans Mono", monospace; font-weight: 700; background: #f6f3ee; padding: .2vh .8vw; border-radius: .8vh; letter-spacing: .1em; }
+  .qr { width: 34vh; height: 34vh; } .qr svg { width: 100%; height: 100%; }
+  .qr-text { text-align: center; font-size: 2.2vh; color: #666; margin-top: 1vh; }
+  .klein { font-size: 2.2vh; color: #666; }
+  .rot { color: var(--rot); }
+  .lade { width: 6vh; height: 6vh; border: .8vh solid #e3ddd3; border-top-color: var(--rot); border-radius: 50%; animation: dreh 1.1s linear infinite; }
+  @keyframes dreh { to { transform: rotate(360deg); } }
+  /* Leerlauf: dunkel, Logo wandert langsam (kein Einbrennen) */
+  #leer { background: radial-gradient(circle at 30% 30%, #1d1d1f, #000); color: #8a847b; align-items: center; justify-content: center; flex-direction: column; }
+  #leer .marke { display: flex; flex-direction: column; align-items: center; gap: 2vh; animation: wandern 240s ease-in-out infinite alternate; }
+  #leer img { height: 34vh; width: auto; opacity: .95; }
+  #leer .uhr { font-size: 13vh; color: #ede8df; font-weight: 300; font-variant-numeric: tabular-nums; line-height: 1; margin-top: 3vh; }
+  #leer .datum { font-size: 3.6vh; color: #a39d93; }
+  @keyframes wandern { 0% { transform: translate(-18vw, -14vh); } 50% { transform: translate(15vw, 10vh); } 100% { transform: translate(-6vw, 16vh); } }
+  #overlay { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; background: rgba(200,16,46,.92);
+             color: #fff; font-size: 14vh; font-weight: 800; text-align: center; z-index: 50; padding: 5vw; }
+  #overlay small { display: block; font-size: 4vh; font-weight: 400; margin-top: 3vh; }
+  #punkt { position: absolute; right: 1.2vh; bottom: 1.2vh; width: 1.4vh; height: 1.4vh; border-radius: 50%; background: #c8102e; display: none; z-index: 40; box-shadow: 0 0 0 .3vh rgba(255,255,255,.6); }
+  #version { position: absolute; right: 2vw; bottom: 1.5vh; font-size: 1.8vh; color: #9a948b; }
+</style>
+</head>
+<body>
+<div id="dreh">
+  <div class="ebene" id="ebene-a"></div>
+  <div class="ebene" id="ebene-b"></div>
+
+  <!-- Einrichtungs-WLAN aktiv -->
+  <div class="seite hell" id="einrichtung">
+    <header><img src="/static/apoaid-icon.svg" alt=""><h1>ApoAid TV – Bildschirm einrichten</h1></header>
+    <main>
+      <div class="karte schritte">
+        <h2 id="ein-titel">Diesen Bildschirm mit dem WLAN der Apotheke verbinden</h2>
+        <div id="ein-warnung" class="rot" style="font-size:2.6vh"></div>
+        <div class="schritt"><div class="nr">1</div><div>Mit dem Handy das WLAN <span class="wert" id="ein-ssid"></span> wählen<br>
+          Passwort: <span class="wert" id="ein-pw"></span><br><span class="klein">oder einfach den QR-Code rechts scannen</span></div></div>
+        <div class="schritt"><div class="nr">2</div><div>Die Einrichtungsseite öffnet sich von selbst.<br>
+          <span class="klein">Falls nicht: im Browser <b>10.42.0.1</b> aufrufen.</span></div></div>
+        <div class="schritt"><div class="nr">3</div><div>Apotheken-WLAN auswählen, Passwort eingeben – fertig.
+          <br><span class="klein">Danach sucht der Bildschirm den ApoAid-TV-Server (tv.local) von selbst.</span></div></div>
+      </div>
+      <div class="karte"><div class="qr" id="ein-qr"></div><div class="qr-text">WLAN-Zugang</div></div>
+    </main>
+  </div>
+
+  <!-- Im WLAN, aber (noch) kein Server / kein Plan -->
+  <div class="seite hell" id="suche">
+    <header><img src="/static/apoaid-icon.svg" alt=""><h1>ApoAid TV</h1></header>
+    <main>
+      <div class="karte schritte" style="max-width:70vw">
+        <div style="display:flex;gap:2vw;align-items:center"><div class="lade"></div><h2 style="margin:0" id="such-titel">Suche den ApoAid-TV-Server …</h2></div>
+        <p id="such-text"></p>
+        <p class="klein" id="such-hilfe">Der Server muss im selben Netzwerk laufen und im Browser unter <b>http://tv.local</b> erreichbar sein.
+          Eine feste Adresse lässt sich in der Einrichtung dieses Bildschirms eintragen.</p>
+      </div>
+    </main>
+  </div>
+
+  <!-- Keine Kampagne aktiv -->
+  <div class="seite" id="leer"><div class="marke"><img src="/static/apoaid-logo-hell.svg" alt="ApoAid"><div class="uhr" id="uhr"></div><div class="datum" id="datum"></div></div></div>
+
+  <div id="overlay"></div>
+  <div id="punkt"></div>
+</div>
+<div id="version"></div>
+
+<script src="/static/darstellung.js"></script>
+<script>
+"use strict";
+const D = window.TVDarstellung;
+const $ = (s) => document.querySelector(s);
+let plan = null, zustand = null, versatz = 0, neuLaden = null;
+let ebene = 0, idx = -1, uhr = null, laeuft = null, ohneServerSeit = null;
+let vorbereitung = false;   // nächstes Layout lädt gerade (dann keine Hinweisseite darüberlegen)
+
+const jetzt = () => new Date(Date.now() + versatz * 1000);
+
+function seite(id) {
+  ["einrichtung", "suche", "leer"].forEach((s) => $("#" + s).classList.toggle("an", s === id));
+  $("#version").style.display = id === "einrichtung" || id === "suche" ? "block" : "none";
+  if (id) { $("#ebene-a").classList.remove("an"); $("#ebene-b").classList.remove("an"); stoppeVideos(); }
+}
+function stoppeVideos() { document.querySelectorAll(".ebene video").forEach((v) => { v.pause(); v.removeAttribute("src"); v.load(); }); }
+
+/* Drehen, wenn der Fernseher hochkant hängt (Leinwand hoch, Bildschirm quer) */
+function drehen() {
+  const d = $("#dreh"), vw = innerWidth, vh = innerHeight;
+  const hoch = plan && plan.leinwand && plan.leinwand[1] > plan.leinwand[0];
+  const grad = plan && plan.drehung != null ? +plan.drehung : 90;
+  if (hoch && vw > vh) {
+    d.style.width = vh + "px"; d.style.height = vw + "px";
+    d.style.transform = grad === 270 ? `translate(0, ${vh}px) rotate(-90deg)` : `translate(${vw}px, 0) rotate(90deg)`;
+  } else { d.style.width = "100vw"; d.style.height = "100vh"; d.style.transform = ""; }
+}
+addEventListener("resize", () => { drehen(); document.querySelectorAll(".ebene .tv-buehne").forEach((b) => D.einpassen(b, b.parentElement, +b.dataset.w, +b.dataset.h)); });
+
+async function holen(pfad) { const r = await fetch(pfad, { cache: "no-store" }); return r.json(); }
+
+async function zustandHolen() {
+  try { zustand = await holen("/api/anzeige/zustand"); }
+  catch (e) { return; }
+  versatz = zustand.uhr_versatz || 0;
+  if (zustand.fertig) fertigMarken = Object.assign({}, zustand.fertig, fertigMarken);
+  $("#version").textContent = "Version " + zustand.version + " · " + (zustand.name || "");
+  if (neuLaden === null) neuLaden = zustand.neu_laden;
+  else if (zustand.neu_laden !== neuLaden) return location.reload();
+  if (!plan || zustand.stand !== plan.stand) {
+    const p = await holen("/api/anzeige/plan").catch(() => null);
+    if (p && p.stand) { const erst = !plan; plan = p; drehen(); if (erst || !laeuft) weiter(); else pruefeLaufend(); }
+  }
+  pruefeLaufend();
+  // Overlay "Name zeigen"
+  const ov = $("#overlay");
+  if (zustand.overlay) { ov.innerHTML = zustand.overlay.replace(/</g, "&lt;") + "<small>ApoAid TV · " + (zustand.netz.ip || "") + "</small>"; ov.style.display = "flex"; }
+  else ov.style.display = "none";
+  // kleiner roter Punkt, wenn der Server länger fehlt (nur fürs Personal erkennbar)
+  if (zustand.verbunden) ohneServerSeit = null; else ohneServerSeit = ohneServerSeit || Date.now();
+  $("#punkt").style.display = plan && ohneServerSeit && Date.now() - ohneServerSeit > 10 * 60 * 1000 ? "block" : "none";
+  if (!zustand.spielt_da) { gemeldet = ""; meldeSpielt(laeuft); }   // Dienst wurde neu gestartet
+  hinweisSeiten();
+}
+
+function hinweisSeiten() {
+  const z = zustand || {};
+  if (vorbereitung) return;
+  if (z.einrichtung && !(plan && aktiveFolge().length)) {
+    const e = z.einrichtung;
+    $("#ein-ssid").textContent = e.ssid; $("#ein-pw").textContent = e.passwort;
+    if ($("#ein-qr").dataset.s !== e.ssid + e.passwort) { $("#ein-qr").innerHTML = e.qr; $("#ein-qr").dataset.s = e.ssid + e.passwort; }
+    $("#ein-warnung").textContent = e.eingerichtet ? `Das eingerichtete WLAN „${z.netz.wifi_ssid}“ ist gerade nicht erreichbar. Neuer Versuch in wenigen Minuten.` : "";
+    return seite("einrichtung");
+  }
+  if (!plan || !plan.stand) {
+    $("#such-titel").textContent = z.verbunden ? "Verbunden – lade Inhalte …" : "Suche den ApoAid-TV-Server …";
+    const n = z.netz || {};
+    $("#such-text").innerHTML = (n.mode === "ethernet" ? "Netzwerkkabel verbunden" : n.ssid ? `WLAN „${n.ssid}“ verbunden` : "Netzwerk wird verbunden …") +
+      (n.ip ? ` · Adresse dieses Bildschirms: <b>${n.ip}</b>` : "") + (z.fehler ? `<br><span class="klein">${z.fehler}</span>` : "") +
+      (z.laedt ? `<br>Lade ${z.laedt.datei} … ${Math.round(z.laedt.fertig / Math.max(1, z.laedt.gesamt) * 100)} %` : "") +
+      (n.ip ? `<br><span class="klein">Einstellungen dieses Bildschirms: http://${n.lan_name || n.ip}/einrichtung</span>` : "");
+    $("#such-hilfe").style.display = z.verbunden ? "none" : "block";
+    return seite("suche");
+  }
+  if (!laeuft && !vorbereitung) seite("leer");
+}
+
+/* ---------------- Abspielen */
+// Kampagnen ohne "endlos" laufen einmal durch; danach ist die nächste Priorität dran.
+// Merker liegen beim Bildschirm-Dienst (Chromium läuft inkognito und vergisst sonst alles)
+let fertigMarken = {};
+const istFertig = (k) => fertigMarken[k.id] === D.durchlauf(k, jetzt());
+function markiereFertig(k) {
+  const lauf = D.durchlauf(k, jetzt());
+  fertigMarken[k.id] = lauf;
+  fetch("/api/anzeige/fertig", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: k.id, lauf }) }).catch(() => {});
+}
+function aktiveFolge() {
+  const folge = [];
+  D.laufende(plan.kampagnen, jetzt(), istFertig).forEach((k) => k.eintraege.forEach((e) => folge.push({ k, e })));
+  return folge;
+}
+function standardFolge() {
+  if (!plan.standardbild || !medienUrl(plan.standardbild)) return [];
+  return [{ k: { id: "_standard", name: "Standardbild", eintraege: [] },
+            e: { dauer: 60, layout: { name: "Standardbild", format: plan.ausrichtung, hintergrund: "#000",
+                                      hintergrund_bild: plan.standardbild, hintergrund_anpassung: "einpassen", elemente: [] } } }];
+}
+const medienUrl = (id) => (plan.medien[id] ? plan.medien[id].url : null);
+let aktuell = null, folgeKennung = "";
+
+/* Läuft noch das Richtige? (Kampagne gelöscht/geändert, Zeitfenster vorbei, wichtigere beginnt) */
+function pruefeLaufend() {
+  if (!plan || vorbereitung || !aktuell) return;
+  const folge = aktiveFolge();
+  const kennung = folge.map((x) => x.k.id).filter((v, i, a) => a.indexOf(v) === i).join(",");
+  const moeglich = folge.length ? folge : standardFolge();
+  const passt = moeglich.some((x) => x.k.id === aktuell.k.id && JSON.stringify(x.e.layout) === JSON.stringify(aktuell.e.layout));
+  if (!passt || kennung !== folgeKennung) { aktuell = null; weiter(); }
+}
+
+function weiter() {
+  clearTimeout(uhr);
+  if (!plan) return;
+  // eben gezeigtes Layout war das letzte einer Kampagne ohne "endlos" -> Durchlauf erledigt
+  if (aktuell && aktuell.k.endlos === false && aktuell.k.eintraege.indexOf(aktuell.e) === aktuell.k.eintraege.length - 1) {
+    markiereFertig(aktuell.k);
+  }
+  let folge = aktiveFolge();
+  const kennung = folge.map((x) => x.k.id).filter((v, i, a) => a.indexOf(v) === i).join(",");
+  if (kennung !== folgeKennung) { folgeKennung = kennung; idx = -1; }
+  if (!folge.length) folge = standardFolge();
+  if (!folge.length) {
+    laeuft = null; aktuell = null; meldeSpielt(null);
+    hinweisSeiten();
+    if (!(zustand && zustand.einrichtung)) seite("leer");
+    uhr = setTimeout(weiter, 10000);
+    return;
+  }
+  idx = (idx + 1) % folge.length;
+  const { k, e } = folge[idx];
+  aktuell = { k, e };
+  const [W, H] = D.leinwandFuer(e.layout, plan.leinwand[0], plan.leinwand[1]);
+  // Dasselbe Layout noch einmal (z. B. nur eine Kampagne mit einem Video): nicht neu aufbauen,
+  // sonst blitzt beim Wechsel kurz Schwarz auf – Video einfach von vorn starten.
+  const schluessel = plan.stand + "|" + k.id + "|" + idx + "|" + JSON.stringify(e.layout);
+  const an = document.querySelector(".ebene.an");
+  if (an && an.dataset.s === schluessel && laeuft) {
+    const vs = Array.from(an.querySelectorAll("video"));
+    // Kollage: läuft einfach weiter (ihr Video wiederholt sich nahtlos von selbst)
+    if (!e.layout.kollage) vs.forEach((v) => { v.currentTime = 0; v.play().catch(() => {}); });
+    return planeWeiter(e, vs, folge.length === 1 && !vs.length && k.endlos !== false);
+  }
+  const ziel = $(ebene ? "#ebene-a" : "#ebene-b"), alt = $(ebene ? "#ebene-b" : "#ebene-a");
+  ebene = 1 - ebene;
+  ziel.innerHTML = "";
+  ziel.dataset.s = schluessel;
+  ziel.style.zIndex = ++stapel;
+  const b = D.bauen(e.layout, W, H, medienUrl, { ton: plan.ton, schleife: !e.video_ende });
+  b.dataset.w = W; b.dataset.h = H;
+  ziel.appendChild(b); D.einpassen(b, ziel, W, H);
+  // ausgeblendete Teile einer Kollage startet der Fotowechsel selbst
+  const videos = Array.from(b.querySelectorAll("video")).filter((v) => !v.closest(".tv-foto") || v.closest(".tv-foto").style.display !== "none");
+  const bilder = Array.from(b.querySelectorAll("img"));
+  // erst einblenden, wenn Bilder geladen und Videos bereit sind (höchstens 3 s warten)
+  const bereit = Promise.all([...bilder.map((i) => i.decode().catch(() => {})),
+    ...videos.map((v) => new Promise((r) => { if (v.readyState >= 3) r(); v.oncanplay = r; v.onerror = r; }))]);
+  vorbereitung = true;
+  Promise.race([bereit, new Promise((r) => setTimeout(r, 3000))]).then(() => {
+    vorbereitung = false;
+    seite(null);
+    videos.forEach((v) => v.play().catch(() => { v.muted = true; v.play().catch(() => {}); }));
+    D.kollageStarten(b, e.layout);   // Fotokollage: Fotos wechseln (hört mit der Ebene von selbst auf)
+    // neue Ebene liegt oben und blendet ein; die alte bleibt darunter sichtbar, bis das fertig ist
+    ziel.classList.add("an");
+    setTimeout(() => { alt.classList.remove("an"); alt.querySelectorAll("video").forEach((v) => { v.pause(); v.removeAttribute("src"); v.load(); }); alt.innerHTML = ""; alt.dataset.s = ""; }, 800);
+    laeuft = { kampagne: k.name, layout: e.layout.name };
+    meldeSpielt(laeuft);
+    planeWeiter(e, videos, folge.length === 1 && !videos.length && k.endlos !== false);
+  });
+}
+let stapel = 1;
+function planeWeiter(e, videos, einzig) {
+  clearTimeout(uhr);
+  if (e.video_ende && videos.length && !e.layout.kollage) {
+    const v = videos[0];
+    v.loop = false;
+    v.onended = () => weiter();
+    const el = e.layout.elemente.find((x) => x.typ === "video");
+    uhr = setTimeout(weiter, (((el && plan.medien[el.medium]) || {}).dauer || 600) * 1000 + 5000);
+  } else {
+    // Fotokollage: einmal durch alle Fotos; läuft sie allein, wechselt sie ohne Neuaufbau weiter
+    const kd = D.kollageDauer(e.layout, (id) => (plan.medien[id] || {}).dauer);
+    uhr = setTimeout(weiter, (einzig ? Math.max(30, kd || 0) : kd || e.dauer) * 1000);
+  }
+}
+
+let gemeldet = "";
+function meldeSpielt(s) {
+  const text = JSON.stringify([s, innerWidth, innerHeight]);
+  if (text === gemeldet) return;
+  gemeldet = text;
+  fetch("/api/anzeige/spielt", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ spielt: s, bildschirm: `${Math.round(innerWidth * devicePixelRatio)}×${Math.round(innerHeight * devicePixelRatio)}` }) }).catch(() => {});
+}
+
+// Videos überwachen: Fehler und Hänger an den Dienst melden (landen im Protokoll des Servers)
+setInterval(() => {
+  const v = Array.from(document.querySelectorAll(".ebene.an video"));
+  const zustaende = v.map((x) => ({ src: (x.currentSrc || x.src).split("/").pop(), bereit: x.readyState, netz: x.networkState,
+    fehler: x.error ? x.error.code + " " + (x.error.message || "") : null, pause: x.paused, zeit: Math.round(x.currentTime * 10) / 10 }));
+  if (v.length) fetch("/api/anzeige/diagnose", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(zustaende) }).catch(() => {});
+}, 10000);
+setInterval(() => {
+  const t = jetzt();
+  $("#uhr").textContent = t.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+  $("#datum").textContent = t.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
+}, 1000);
+window.__spieler = () => ({ laeuft, plan });   // für automatische Tests
+setInterval(zustandHolen, 2000);
+zustandHolen().then(() => { if (!plan) hinweisSeiten(); meldeSpielt(null); });
+</script>
+</body>
+</html>

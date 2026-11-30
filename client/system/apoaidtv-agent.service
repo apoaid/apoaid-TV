@@ -1,0 +1,22 @@
+[Unit]
+Description=ApoAid TV – Bildschirm-Dienst (Abgleich mit dem Server, Abspielseite, Einrichtung)
+After=network.target
+Wants=network.target
+
+[Service]
+Type=notify
+NotifyAccess=main
+User=kiosk
+Group=kiosk
+WorkingDirectory=/opt/apoaidtv
+Environment=PYTHONPATH=/opt/apoaidtv/client PYTHONUNBUFFERED=1 APOAIDTV_BASE=/opt/apoaidtv
+ExecStart=/usr/bin/python3 -m tvclient.agent
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+Restart=always
+RestartSec=3
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/apoaidtv /run/apoaidtv
+
+[Install]
+WantedBy=multi-user.target

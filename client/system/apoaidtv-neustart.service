@@ -1,0 +1,7 @@
+[Unit]
+Description=ApoAid TV – Neustart auf Wunsch des Servers
+
+[Service]
+Type=oneshot
+ExecStart=/bin/rm -f /run/apoaidtv/neustart
+ExecStart=/bin/systemctl reboot

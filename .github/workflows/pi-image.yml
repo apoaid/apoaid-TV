@@ -1,0 +1,57 @@
+name: Pi-Image bauen
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  image:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Programm in die pi-gen-Stufe legen
+        run: |
+          mkdir -p image/stage-apoaidtv/00-apoaidtv/files
+          cp -r client gemeinsam VERSION image/stage-apoaidtv/00-apoaidtv/files/
+          find image/stage-apoaidtv -name __pycache__ -prune -exec rm -rf {} +
+          echo "PASSWORT=$(openssl rand -base64 24)" >> "$GITHUB_ENV"
+
+      - name: Image bauen (pi-gen)
+        id: bau
+        uses: usimd/pi-gen-action@v2
+        with:
+          image-name: ApoAidTV-Pi
+          stage-list: stage0 stage1 stage2 ./image/stage-apoaidtv
+          release: trixie
+          pi-gen-version: arm64
+          hostname: apoaidtv
+          username: apoaid
+          password: ${{ env.PASSWORT }}
+          disable-first-boot-user-rename: 1
+          enable-ssh: 0
+          enable-cloud-init: 0
+          locale: de_DE.UTF-8
+          timezone: Europe/Berlin
+          keyboard-keymap: de
+          keyboard-layout: German
+          wpa-country: DE
+          compression: zip
+          compression-level: 6
+          increase-runner-disk-size: true
+          verbose-output: true
+
+      - name: Als Release "pi-image" veröffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp "${{ steps.bau.outputs.image-path }}" ApoAidTV-Pi.img.zip
+          sha256sum ApoAidTV-Pi.img.zip > ApoAidTV-Pi.img.zip.sha256
+          ls -la ApoAidTV-Pi.img.zip*
+          gh release view pi-image >/dev/null 2>&1 || gh release create pi-image --title "SD-Karten-Image für die Bildschirme" \
+            --notes "Wird vom Setup-Programm automatisch geladen. Von Hand: mit dem Raspberry Pi Imager (Eigenes Image) auf eine microSD-Karte schreiben."
+          gh release upload pi-image ApoAidTV-Pi.img.zip ApoAidTV-Pi.img.zip.sha256 --clobber
+          gh release edit pi-image --notes "Wird vom Setup-Programm automatisch geladen. Von Hand: mit dem Raspberry Pi Imager (Eigenes Image) auf eine microSD-Karte schreiben. Gebaut am $(date +%d.%m.%Y) aus Version $(cat VERSION) ($(git rev-parse --short HEAD))."

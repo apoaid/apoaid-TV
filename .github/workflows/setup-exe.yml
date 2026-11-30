@@ -1,0 +1,34 @@
+name: Setup-Programm bauen
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [stabil]
+    paths: ["windows/setup.ps1", "windows/setup-exe/**", ".github/workflows/setup-exe.yml"]
+
+permissions:
+  contents: write
+
+jobs:
+  exe:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Werkzeuge
+        run: sudo apt-get update && sudo apt-get install -y nsis librsvg2-bin icoutils
+      - name: Symbol aus dem Logo
+        working-directory: windows/setup-exe
+        run: |
+          # Logo ist 425x370 – quadratisch machen (oben/unten Rand), dann in allen Groessen rechnen
+          sed 's/viewBox="0 0 425 370"/viewBox="0 -27.5 425 425"/' ../../server/web/apoaid-icon.svg > quadrat.svg
+          for g in 16 24 32 48 64 128 256; do rsvg-convert -w $g -h $g quadrat.svg -o i$g.png; done
+          icotool -c -o apoaid.ico i16.png i24.png i32.png i48.png i64.png i128.png i256.png
+      - name: Bauen
+        working-directory: windows/setup-exe
+        run: makensis setup.nsi && ls -la ApoAidTV-Setup.exe
+      - name: Als Release "setup" veröffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view setup >/dev/null 2>&1 || gh release create setup --title "ApoAid TV einrichten (Windows)" --notes "ApoAidTV-Setup.exe herunterladen und doppelklicken."
+          gh release upload setup windows/setup-exe/ApoAidTV-Setup.exe --clobber

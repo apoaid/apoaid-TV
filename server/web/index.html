@@ -1,0 +1,663 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ApoAid TV</title>
+<link rel="icon" href="/static/apoaid-icon.svg">
+<style>
+  :root { --rot: #c8102e; --grau: #666; --hg: #f2efea; --ok: #1a7f37; --linie: #e6e1d9; --gelb: #b7791f; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--hg);
+         color: #1b1b1b; font-size: 15px; line-height: 1.45; }
+  header { background: #fff; border-bottom: 4px solid var(--rot); padding: 10px 18px 0; position: sticky; top: 0; z-index: 20; }
+  .kopf { display: flex; gap: 12px; align-items: center; }
+  .kopf img { height: 38px; }
+  .kopf h1 { font-size: 20px; margin: 0; flex: 1; }
+  .knopf-link { display: inline-block; padding: 8px 14px; border-radius: 10px; background: #e9e4dc; color: #222; text-decoration: none; font-weight: 600; font-size: 14px; }
+  .knopf-link:hover { background: #ddd6cb; }
+  .bk-zeile { display: flex; gap: 10px; align-items: center; padding: 5px 0; border-bottom: 1px solid #f0ece6; font-size: 14px; }
+  .bk-zeile span { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+  .kopf-warnung { display: flex; gap: 10px; align-items: center; background: var(--rot); color: #fff; font-weight: 600;
+    margin: 8px -18px 0; padding: 8px 18px; font-size: 14px; }
+  .kopf-warnung span:nth-child(2) { flex: 1; }
+  .kopf-warnung a { color: #fff; background: rgba(255,255,255,.18); border-radius: 8px; padding: 4px 10px; text-decoration: none; white-space: nowrap; }
+  .kopf-warnung a:hover { background: rgba(255,255,255,.3); }
+  #kopf-senden.gleich { background: #e9e4dc; color: #333; }
+  .balken-voll { height: 10px; background: #e6e1d9; border-radius: 5px; overflow: hidden; margin-top: 3px; max-width: 260px; }
+  .balken-voll div { height: 100%; background: var(--ok); border-radius: 5px; }
+  .balken-voll.mittel div { background: var(--gelb); }
+  .balken-voll.voll div { background: var(--rot); }
+  .warn-kasten { background: #fff3f3; border: 1px solid #f0b8b8; color: #8a1020; border-radius: 8px; padding: 6px 10px; font-size: 13px; margin-top: 6px; }
+  .tipp-kasten { background: #fff8e6; border: 1px solid #f2d48a; border-radius: 10px; padding: 10px 12px; font-size: 14px; margin: 8px 0 12px; }
+  .bildwahl { display: flex; gap: 10px; align-items: center; border: 1px solid var(--linie); border-radius: 8px; padding: 6px; background: #fff; cursor: pointer; min-height: 58px; }
+  .bildwahl:hover { border-color: var(--rot); }
+  .bildwahl .bw-bild { width: 80px; height: 45px; border-radius: 4px; background: #eee center/cover no-repeat; flex: none; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #888; }
+  .bildwahl .bw-name { flex: 1; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .kopf .rechts { display: flex; gap: 10px; align-items: center; font-size: 13px; color: var(--grau); }
+  nav { display: flex; gap: 4px; margin-top: 8px; overflow-x: auto; }
+  nav button { background: none; border: 0; border-bottom: 3px solid transparent; padding: 9px 16px 8px; font-size: 15px;
+               font-weight: 600; color: #555; cursor: pointer; border-radius: 0; margin: 0 0 -4px; }
+  nav button:hover { color: #111; background: #f6f3ee; }
+  nav button.an { color: var(--rot); border-bottom-color: var(--rot); }
+  main { max-width: 1400px; margin: 0 auto; padding: 16px; }
+  section, .karte { background: #fff; border-radius: 14px; padding: 16px 18px; margin-bottom: 14px; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+  h2 { font-size: 18px; margin: 0 0 12px; display: flex; gap: 10px; align-items: center; }
+  h2 .zusatz { margin-left: auto; font-weight: 400; font-size: 14px; }
+  h3 { font-size: 15px; margin: 14px 0 6px; }
+  label { display: block; font-weight: 600; margin: 10px 0 4px; font-size: 14px; }
+  input, select, textarea { font: inherit; font-size: 15px; padding: 8px 10px; border: 1px solid #ccc; border-radius: 8px; background: #fff; width: 100%; }
+  input[type=checkbox], input[type=radio] { width: 18px; height: 18px; accent-color: var(--rot); vertical-align: middle; margin: 0 6px 0 0; padding: 0; }
+  input[type=color] { padding: 2px; height: 36px; width: 56px; }
+  input[type=range] { padding: 0; accent-color: var(--rot); }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--rot); border-color: transparent; }
+  button { font: inherit; font-size: 15px; padding: 8px 14px; border-radius: 9px; border: 0; background: var(--rot); color: #fff;
+           font-weight: 600; cursor: pointer; }
+  button.zweit { background: #e9e4dc; color: #222; }
+  button.klein { font-size: 13px; padding: 5px 10px; }
+  button.gefahr { background: #fff; color: var(--rot); border: 1px solid #e7b9c1; }
+  button:disabled { opacity: .45; cursor: default; }
+  .knoepfe { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .hinweis { font-size: 13px; color: var(--grau); }
+  .haken { display: flex; gap: 6px; align-items: center; font-weight: 500; margin: 6px 0; cursor: pointer; }
+  .gitter2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+  .gruen { color: var(--ok); } .rot { color: var(--rot); }
+  .punkt { display: inline-block; width: 11px; height: 11px; border-radius: 50%; vertical-align: middle; flex: none; }
+  .meldung { padding: 9px 12px; border-radius: 9px; margin: 10px 0; font-size: 14px; }
+  .meldung.ok { background: #e6f4ea; color: var(--ok); }
+  .meldung.fehler { background: #fde8eb; color: var(--rot); }
+  .meldung.info { background: #f6f3ee; color: #444; border-left: 4px solid #b9a98f; }
+  [hidden] { display: none !important; }
+  footer { text-align: center; color: #9a948b; font-size: 12px; padding: 6px 0 24px; }
+  footer img { height: 44px; vertical-align: middle; }
+
+  /* Anmeldung */
+  #anmeldung { max-width: 420px; margin: 60px auto; }
+
+  /* Übersicht */
+  .bildschirme { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; }
+  .bs { border: 1px solid var(--linie); border-radius: 12px; padding: 12px 14px; border-left-width: 6px; }
+  .bs .titel { display: flex; gap: 8px; align-items: center; font-weight: 700; font-size: 16px; }
+  .bs .titel input { font-weight: 700; border-color: transparent; padding: 3px 6px; }
+  .bs .titel input:hover { border-color: #ddd; }
+  .bs dl { display: grid; grid-template-columns: auto 1fr; gap: 1px 10px; font-size: 13px; margin: 8px 0; }
+  .bs dt { color: var(--grau); } .bs dd { margin: 0; }
+  .bs .foto { width: 100%; border-radius: 8px; margin-top: 6px; background: #000; display: block; }
+  .zustand { font-size: 12px; font-weight: 700; border-radius: 10px; padding: 1px 9px; }
+  .zustand.an { background: #e6f4ea; color: var(--ok); } .zustand.aus { background: #fde8eb; color: var(--rot); }
+  .kalender-kopf { display: flex; align-items: center; gap: 10px; }
+  .kalender-kopf strong { font-size: 17px; min-width: 170px; text-align: center; }
+  .kalender { display: grid; grid-template-columns: repeat(7, 1fr); border-top: 1px solid var(--linie); border-left: 1px solid var(--linie); margin-top: 10px; }
+  .kalender .wt { font-size: 12px; font-weight: 700; color: var(--grau); padding: 4px 6px; border-right: 1px solid var(--linie); border-bottom: 1px solid var(--linie); background: #faf8f5; }
+  .kalender .tag { min-height: 92px; border-right: 1px solid var(--linie); border-bottom: 1px solid var(--linie); padding: 3px 4px; font-size: 12px; }
+  .kalender .tag.fremd { background: #faf8f5; color: #aaa; }
+  .kalender .tag.heute { background: #fff6f7; }
+  .kalender .tag.heute .nr { background: var(--rot); color: #fff; border-radius: 9px; padding: 0 6px; }
+  .kalender .nr { font-weight: 700; font-size: 12px; display: inline-block; margin-bottom: 2px; }
+  .kalender .balken { color: #fff; border-radius: 4px; padding: 0 5px; margin: 1px 0; white-space: nowrap; overflow: hidden;
+                      text-overflow: ellipsis; font-size: 11px; line-height: 17px; cursor: pointer; }
+  .legende { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; margin-top: 8px; }
+  .legende span { display: flex; gap: 5px; align-items: center; }
+  .protokoll { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; max-height: 360px; overflow: auto;
+               background: #faf8f5; border-radius: 8px; padding: 8px 10px; white-space: pre-wrap; }
+  .protokoll .warnung { color: var(--gelb); } .protokoll .fehler { color: var(--rot); font-weight: 600; }
+
+  /* Upload */
+  .ablage { border: 3px dashed #cfc6b8; border-radius: 14px; padding: 38px 20px; text-align: center; color: #6c655b;
+            background: #faf8f5; cursor: pointer; transition: background .15s, border-color .15s; }
+  .ablage.drueber { background: #fff1f3; border-color: var(--rot); color: var(--rot); }
+  .ablage strong { font-size: 18px; display: block; margin-bottom: 4px; }
+  .laufend { margin-top: 12px; }
+  .lauf { display: grid; grid-template-columns: 1fr 260px 120px; gap: 12px; align-items: center; padding: 6px 0; border-bottom: 1px solid #f0ece6; font-size: 14px; }
+  .balken-rahmen { background: #eee8df; border-radius: 6px; height: 12px; overflow: hidden; position: relative; }
+  .balken-rahmen > div { height: 100%; background: var(--rot); width: 0; transition: width .3s; }
+  .balken-rahmen.wandeln > div { background: #1f6fd1; }
+  .medien { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin-top: 12px; }
+  .medium { border: 1px solid var(--linie); border-radius: 10px; overflow: hidden; background: #fff; display: flex; flex-direction: column; }
+  .medium .bild { aspect-ratio: 16/10; background: #222 center/contain no-repeat; position: relative; }
+  .medium .art { position: absolute; left: 6px; top: 6px; background: rgba(0,0,0,.65); color: #fff; font-size: 11px; border-radius: 5px; padding: 1px 6px; }
+  .medium .info { padding: 6px 8px; font-size: 12.5px; flex: 1; }
+  .medium .info b { display: block; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .medium .unten { display: flex; gap: 4px; padding: 0 8px 8px; flex-wrap: wrap; }
+  .medium .fehlertext { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+  /* Layout-Editor */
+  .editor { display: grid; grid-template-columns: 220px 1fr 290px; gap: 14px; align-items: start; }
+  .liste { display: flex; flex-direction: column; gap: 4px; }
+  .liste .eintrag { padding: 7px 10px; border-radius: 8px; cursor: pointer; font-size: 14px; display: flex; gap: 8px; align-items: center; }
+  .liste .eintrag:hover { background: #f6f3ee; }
+  .liste .eintrag.an { background: #fde8eb; color: var(--rot); font-weight: 600; }
+  .liste .eintrag small { color: var(--grau); margin-left: auto; font-weight: 400; }
+  .flaeche-rahmen { background: #d9d3c9; border-radius: 10px; padding: 12px; }
+  .flaeche { position: relative; width: 100%; aspect-ratio: 16/9; overflow: hidden; background: #000; box-shadow: 0 2px 10px rgba(0,0,0,.25); user-select: none; }
+  .flaeche.hoch { width: auto; height: 70vh; margin: 0 auto; }
+  .flaeche .tv-el { cursor: move; outline: 1px dashed rgba(255,255,255,.25); }
+  .flaeche .tv-el.gewaehlt { outline: 3px solid #ffcc00; outline-offset: 0; z-index: 1000 !important; }
+  .flaeche .griff { position: absolute; width: 18px; height: 18px; background: #ffcc00; border: 2px solid #000; border-radius: 3px; z-index: 1001; }
+  .flaeche .hilfslinie { position: absolute; background: #ff00aa; z-index: 1002; pointer-events: none; }
+  .palette { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; max-height: 320px; overflow: auto; }
+  .palette .stueck { aspect-ratio: 1; background: #222 center/cover no-repeat; border-radius: 6px; cursor: grab; position: relative; }
+  .mw-gitter { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; max-height: 70vh; overflow: auto; }
+  .mw-gitter .mw { aspect-ratio: 4/3; background: #222 center/contain no-repeat; border-radius: 8px; cursor: pointer; position: relative; border: 3px solid transparent; user-select: none; }
+  .mw-gitter .mw.an { border-color: #c8102e; }
+  .mw-gitter .mw b { position: absolute; top: 4px; right: 4px; min-width: 26px; height: 26px; border-radius: 13px; background: #c8102e; color: #fff; font-size: 14px; display: flex; align-items: center; justify-content: center; padding: 0 6px; }
+  .mw-gitter .mw span { position: absolute; bottom: 3px; left: 3px; right: 3px; font-size: 11px; color: #fff; background: rgba(0,0,0,.6); border-radius: 3px; padding: 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .palette .stueck span { position: absolute; bottom: 2px; left: 2px; right: 2px; font-size: 10px; color: #fff; background: rgba(0,0,0,.6); border-radius: 3px; padding: 0 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kollage-leiste { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 0 0 10px; text-align: center; }
+  .kollage-leiste .haken { margin: 0; flex-wrap: wrap; justify-content: center; }
+  .kollage-leiste input[type=number] { width: 4.5em; }
+  .kollage-leiste select { width: auto; display: inline-block; margin: 0 6px 0 0; }
+  #lay-kollage-mehr { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: center; }
+  #lay-kollage-mehr[hidden] { display: none; }
+  .kollage-leiste label[for] { font-weight: 600; margin-right: 4px; }
+  .kollage-fotos { display: flex; gap: 8px; overflow-x: auto; padding: 8px 2px 4px; align-items: center; }
+  .kollage-fotos .foto { flex: none; width: 96px; height: 60px; border-radius: 6px; background: #ccc center/cover no-repeat; cursor: pointer;
+                         border: 3px solid transparent; position: relative; }
+  .kollage-fotos .foto.an { border-color: #ffcc00; }
+  .kollage-fotos .foto.ziehen { opacity: .4; }
+  .kollage-fotos .foto b { position: absolute; left: 3px; top: 3px; background: rgba(0,0,0,.65); color: #fff; font-size: 11px; padding: 0 5px; border-radius: 4px; }
+  .werkzeug { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; align-items: center; }
+  .eigenschaften .zeile { display: flex; gap: 8px; align-items: center; }
+  .eigenschaften .zeile label { margin: 6px 0; }
+  .segment { display: inline-flex; border: 1px solid #ccc; border-radius: 8px; overflow: hidden; }
+  .segment button { background: #fff; color: #333; border-radius: 0; padding: 6px 10px; font-weight: 500; border-right: 1px solid #ddd; }
+  .segment button:last-child { border-right: 0; }
+  .segment button.an { background: var(--rot); color: #fff; }
+
+  /* Kampagnen */
+  .kampagnen { display: grid; grid-template-columns: 320px 1fr; gap: 14px; align-items: start; }
+  .kp-karte { border: 1px solid var(--linie); border-radius: 10px; padding: 9px 12px; cursor: pointer; margin-bottom: 6px; }
+  .kp-karte:hover { background: #faf8f5; }
+  .kp-karte.an { border-color: var(--rot); box-shadow: 0 0 0 1px var(--rot); }
+  .kp-karte .name { font-weight: 700; }
+  .kp-karte .zeit { font-size: 12.5px; color: var(--grau); }
+  .marke { font-size: 11.5px; font-weight: 700; border-radius: 10px; padding: 1px 8px; margin-left: 6px; }
+  .marke.laeuft { background: #e6f4ea; color: var(--ok); } .marke.geplant { background: #e8f0fd; color: #1f6fd1; }
+  .marke.vorbei { background: #eee; color: #777; } .marke.aus { background: #fde8eb; color: var(--rot); }
+  .folge { border: 1px solid var(--linie); border-radius: 10px; }
+  .folge .zeile { display: grid; grid-template-columns: 26px 70px 1fr 150px 190px 34px; gap: 8px; align-items: center; padding: 6px 8px; border-bottom: 1px solid #f0ece6; }
+  .folge .zeile:last-child { border-bottom: 0; }
+  .folge .zeile.ziehen { opacity: .4; }
+  .folge .griffel { cursor: grab; color: #999; font-size: 18px; text-align: center; }
+  .kp-vorrat { margin-top: 10px; border: 1px solid var(--linie); border-radius: 10px; padding: 10px; background: #faf8f5; }
+  .kp-minis { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; max-height: 360px; overflow: auto; }
+  .kp-minis .km { cursor: pointer; border: 3px solid transparent; border-radius: 8px; padding: 3px; user-select: none; }
+  .kp-minis .km:hover { background: #f0ece6; }
+  .kp-minis .km.an { border-color: #c8102e; background: #fff; }
+  .kp-minis .km .bild { position: relative; overflow: hidden; border-radius: 4px; background: #000; aspect-ratio: 16/9; }
+  .kp-minis .km .bild.hoch { aspect-ratio: 9/16; max-height: 140px; margin: 0 auto; }
+  .kp-minis .km .name { font-size: 12px; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kp-minis .km .name small { color: #888; display: block; white-space: normal; }
+  .folge .mini { width: 70px; height: 40px; position: relative; overflow: hidden; border-radius: 4px; background: #000; }
+  .folge input[type=number] { width: 80px; }
+  .ziele { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+  .sende-leiste { display: flex; gap: 14px; align-items: center; background: #fff8e6; border: 1px solid #f2d48a; border-radius: 12px; padding: 10px 14px; margin-bottom: 14px; }
+  .sende-leiste.gleich { background: #f1f8f3; border-color: #bfe0c8; }
+  .sende-leiste .text { flex: 1; }
+  .wochentage { display: flex; gap: 4px; }
+  .wochentage label { margin: 0; font-weight: 500; border: 1px solid #ccc; border-radius: 7px; padding: 4px 8px; cursor: pointer; font-size: 13px; }
+  .wochentage input { display: none; }
+  .wochentage label.an { background: var(--rot); border-color: var(--rot); color: #fff; }
+
+  /* Vorschau-Fenster */
+  .seiten { display: flex; gap: 4px; overflow-x: auto; padding: 6px 0; }
+  .seiten img { height: 54px; border: 2px solid transparent; border-radius: 3px; cursor: pointer; background: #fff; }
+  .seiten img.an { border-color: var(--rot); }
+  .as-flaeche { position: relative; display: inline-block; max-width: 100%; user-select: none; touch-action: none; }
+  .as-flaeche img { display: block; max-width: 86vw; max-height: 70vh; }
+  .as-rahmen { position: absolute; border: 2px solid #ffcc00; box-shadow: 0 0 0 9999px rgba(0,0,0,.55); cursor: move; }
+  .as-rahmen .griff { position: absolute; width: 16px; height: 16px; background: #ffcc00; border: 2px solid #000; border-radius: 3px; }
+  .as-rahmen .griff[data-g="nw"] { left: -2px; top: -2px; cursor: nw-resize; } .as-rahmen .griff[data-g="ne"] { right: -2px; top: -2px; cursor: ne-resize; }
+  .as-rahmen .griff[data-g="sw"] { left: -2px; bottom: -2px; cursor: sw-resize; } .as-rahmen .griff[data-g="se"] { right: -2px; bottom: -2px; cursor: se-resize; }
+  #as-dlg .innen { overflow: hidden; text-align: center; } #as-dlg .innen > .knoepfe, #as-dlg .innen > .hinweis { text-align: left; } #as-flaeche { overflow: hidden; }
+  .bs .einst { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; } .bs .einst select { width: auto; font-size: 13px; padding: 4px 6px; }
+  .dialog { position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 100; display: flex; align-items: center; justify-content: center; }
+  .dialog .innen { background: #fff; border-radius: 14px; padding: 16px; max-width: min(1100px, 96vw); width: 100%; max-height: 94vh; overflow: auto; }
+  .dialog .vorschau { position: relative; width: 100%; aspect-ratio: 16/9; background: #000; overflow: hidden; border-radius: 6px; }
+
+  @media (max-width: 1100px) { .editor { grid-template-columns: 1fr; } .kampagnen { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="kopf">
+    <img src="/static/apoaid-icon.svg" alt="">
+    <h1 id="titel">ApoAid TV</h1>
+    <div class="rechts" id="kopf-rechts" hidden>
+      <span id="kopf-status"></span>
+      <button class="klein" id="kopf-senden" title="Alle Änderungen jetzt an die Bildschirme schicken (sonst zur vollen Stunde)">⟳ Bildschirme jetzt aktualisieren</button>
+      <button class="zweit klein" id="abmelden">Abmelden</button>
+    </div>
+  </div>
+  <div class="kopf-warnung" id="backup-warnung" hidden><span>⚠</span><span id="backup-warnung-text"></span>
+    <a href="#einstellungen" id="backup-warnung-link">Jetzt Backup erstellen →</a></div>
+  <nav id="reiter" hidden>
+    <button data-r="uebersicht">Übersicht</button>
+    <button data-r="upload">Upload</button>
+    <button data-r="layout">Layout</button>
+    <button data-r="kampagne">Kampagne</button>
+    <button data-r="einstellungen">Einstellungen</button>
+  </nav>
+</header>
+
+<main>
+<!-- ================= Anmeldung ================= -->
+<section id="anmeldung" hidden>
+  <h2 id="anm-titel">Anmelden</h2>
+  <p class="hinweis" id="anm-text"></p>
+  <label for="anm-pw">Passwort</label>
+  <input id="anm-pw" type="password" autocomplete="current-password">
+  <div id="anm-wdh-feld" hidden>
+    <label for="anm-pw2">Passwort wiederholen</label>
+    <input id="anm-pw2" type="password" autocomplete="new-password">
+    <p class="hinweis">Tipp: Passwort in KeePass oder einem anderen Passwortmanager ablegen.</p>
+  </div>
+  <div style="margin-top:12px"><button id="anm-knopf">Anmelden</button></div>
+  <div id="anm-msg"></div>
+</section>
+
+<!-- ================= Übersicht ================= -->
+<div id="r-uebersicht" class="reiter" hidden>
+  <section>
+    <h2>Bildschirme <span class="zusatz" id="bs-zahl"></span></h2>
+    <div class="bildschirme" id="bildschirme"></div>
+    <div id="bs-leer" class="meldung info" hidden>
+      Noch kein Bildschirm verbunden. Einen ApoAid-TV-Pi an den Fernseher anschließen und ins Apotheken-WLAN bringen
+      – er meldet sich hier von selbst.
+    </div>
+    <details style="margin-top:12px"><summary class="hinweis" style="cursor:pointer">Gruppen verwalten</summary>
+      <div id="gruppen" style="margin-top:8px"></div>
+      <div class="knoepfe" style="margin-top:6px; max-width:420px">
+        <input id="gruppe-neu" placeholder="Neue Gruppe, z. B. Schaufenster">
+        <button class="zweit" id="gruppe-anlegen">Anlegen</button>
+      </div>
+    </details>
+  </section>
+  <section>
+    <h2>Kalender</h2>
+    <div class="kalender-kopf">
+      <button class="zweit klein" id="kal-zurueck">◀</button>
+      <strong id="kal-monat"></strong>
+      <button class="zweit klein" id="kal-vor">▶</button>
+      <button class="zweit klein" id="kal-heute">Heute</button>
+    </div>
+    <div class="legende" id="kal-legende"></div>
+    <div class="kalender" id="kalender"></div>
+  </section>
+  <section>
+    <h2>Protokoll
+      <span class="zusatz"><select id="prot-filter" style="width:auto"><option value="">alle</option></select></span>
+    </h2>
+    <div class="protokoll" id="protokoll"></div>
+  </section>
+</div>
+
+<!-- ================= Upload ================= -->
+<div id="r-upload" class="reiter" hidden>
+  <section>
+    <h2>Medien hochladen</h2>
+    <div class="ablage" id="ablage">
+      <strong>Bilder, Videos und PDFs hierher ziehen</strong>
+      oder klicken, um Dateien auszuwählen
+      <div class="hinweis" style="margin-top:8px" id="ablage-hinweis"></div>
+    </div>
+    <input type="file" id="dateiwahl" multiple accept="image/*,video/*,application/pdf,.pdf" hidden>
+    <div class="laufend" id="laufend"></div>
+  </section>
+  <section>
+    <h2>Mediathek <span class="zusatz"><input id="med-suche" placeholder="Suchen …" style="width:200px"></span></h2>
+    <div class="medien" id="medien"></div>
+    <div class="meldung info" id="med-leer" hidden>Noch keine Medien. Oben Dateien hineinziehen.</div>
+  </section>
+</div>
+
+<!-- ================= Layout ================= -->
+<div id="r-layout" class="reiter" hidden>
+  <div class="editor">
+    <section>
+      <h2>Layouts</h2>
+      <div class="liste" id="lay-liste"></div>
+      <div class="knoepfe" style="margin-top:10px">
+        <button id="lay-neu">+ Neu</button>
+        <button class="zweit" id="lay-kopie">Kopieren</button>
+      </div>
+    </section>
+    <section id="lay-mitte">
+      <div class="werkzeug">
+        <input id="lay-name" placeholder="Name des Layouts" style="flex:1; min-width:160px; font-weight:600">
+        <div class="segment" id="lay-format" title="Für welche Fernseher ist dieses Layout gedacht?">
+          <button data-w="quer" title="Querformat: für Fernseher, die normal (breit) hängen">▭ Quer</button><button data-w="hoch" title="Hochformat: für hochkant aufgehängte Fernseher">▯ Hoch</button>
+        </div>
+        <button class="zweit" id="lay-text">+ Text</button>
+        <button class="zweit" id="lay-vorschau">▶ Vorschau</button>
+        <button id="lay-speichern">Speichern</button>
+      </div>
+      <div class="kollage-leiste">
+        <label class="haken" title="Die Bilder dieses Layouts erscheinen nacheinander wie eine Diashow. Texte bleiben die ganze Zeit stehen.">
+          <input type="checkbox" id="lay-kollage"> Dieses Layout ist eine Fotokollage mit
+          <input type="number" id="lay-kollage-sek" min="2" max="600" value="6"> Sekunden zwischen den Übergängen</label>
+        <div id="lay-kollage-mehr" hidden><label for="lay-uebergang">Übergänge</label> <select id="lay-uebergang"></select>
+          &nbsp; <label for="lay-reihenfolge">Reihenfolge</label> <select id="lay-reihenfolge"
+            title="Fotos und Videos dürfen gemischt werden. Wie im Streifen = so, wie du sie unten sortierst; zufällig = jeden Tag neu gemischt.">
+            <option value="fest">wie im Streifen unten</option><option value="zufall">zufällig gemischt (jeden Tag neu)</option></select></div>
+      </div>
+      <div class="flaeche-rahmen"><div class="flaeche" id="flaeche"></div></div>
+      <div id="lay-fotos" class="kollage-fotos" hidden></div>
+      <div class="hinweis" style="margin-top:8px">Bilder und Videos von rechts auf die Fläche ziehen. Element anklicken zum
+        Verschieben, gelbe Ecken zum Vergrößern (Umschalt = Seitenverhältnis frei). Pfeiltasten schieben, Entf löscht.
+        Doppelklick auf Text = bearbeiten.</div>
+      <div class="hinweis" id="lay-info"></div>
+    </section>
+    <div>
+      <section class="eigenschaften" id="eigenschaften">
+        <h2 id="eig-titel">Layout</h2>
+        <div id="eig-layout">
+          <label>Hintergrundfarbe</label>
+          <input type="color" id="lay-hg" value="#000000">
+          <label>Hintergrundbild</label>
+          <select id="lay-hg-bild"></select>
+          <div class="segment" id="lay-hg-anpassung" style="margin-top:6px" hidden>
+            <button data-w="fuellen">Füllen</button><button data-w="einpassen">Einpassen</button><button data-w="strecken">Strecken</button>
+          </div>
+          <p class="hinweis" id="lay-hg-hilfe" hidden></p>
+          <p class="hinweis">Nichts ausgewählt. Element auf der Fläche anklicken, um es einzustellen.</p>
+        </div>
+        <div id="eig-element" hidden>
+          <div id="eig-text">
+            <label>Text</label>
+            <textarea id="e-text" rows="3"></textarea>
+            <label>Schriftgröße <span class="hinweis" id="e-schrift-wert"></span></label>
+            <input type="range" id="e-schrift" min="1" max="30" step="0.5">
+            <div class="zeile">
+              <div><label>Farbe</label><input type="color" id="e-farbe"></div>
+              <div><label>Schrift</label><select id="e-schriftart">
+                <option value="standard">Standard</option><option value="serif">Serif</option>
+                <option value="schmal">Schmal</option><option value="mono">Schreibmaschine</option></select></div>
+            </div>
+            <div class="zeile" style="margin-top:8px">
+              <div class="segment" id="e-ausr">
+                <button data-w="left" title="links">⯇</button><button data-w="center" title="Mitte">≡</button><button data-w="right" title="rechts">⯈</button>
+              </div>
+              <div class="segment" id="e-senk">
+                <button data-w="oben" title="oben">▔</button><button data-w="mitte" title="Mitte">▬</button><button data-w="unten" title="unten">▁</button>
+              </div>
+              <label class="haken"><input type="checkbox" id="e-fett"><b>F</b></label>
+              <label class="haken"><input type="checkbox" id="e-kursiv"><i>K</i></label>
+            </div>
+          </div>
+          <div id="eig-medium">
+            <div id="e-seite-feld" hidden>
+              <label>PDF-Seite</label>
+              <div class="zeile"><button class="zweit klein" id="e-seite-zurueck" title="vorige Seite">‹</button>
+                <input type="number" id="e-seite" min="1" style="width:70px"><span class="hinweis" id="e-seite-von"></span>
+                <button class="zweit klein" id="e-seite-vor" title="nächste Seite">›</button></div>
+              <div class="seiten" id="e-seiten"></div>
+            </div>
+            <label>Anpassen</label>
+            <div class="segment" id="e-anpassung">
+              <button data-w="fuellen">Füllen</button><button data-w="einpassen">Einpassen</button><button data-w="strecken">Strecken</button>
+            </div>
+            <p class="hinweis" id="e-anpassung-hilfe"></p>
+            <div class="knoepfe" id="e-ausschnitt-feld" style="margin-top:6px">
+              <button class="zweit klein" id="e-ausschnitt" title="Nur einen Teil des Bildes bzw. der PDF-Seite zeigen">✂ Ausschnitt wählen …</button>
+              <button class="zweit klein" id="e-ausschnitt-weg" hidden>Ganzes Bild</button>
+            </div>
+            <label class="haken" id="e-ton-feld"><input type="checkbox" id="e-ton"> Ton dieses Videos abspielen</label>
+          </div>
+          <label>Hintergrund</label>
+          <div class="zeile"><label class="haken"><input type="checkbox" id="e-hg-an"> Farbe</label><input type="color" id="e-hg"></div>
+          <label>Deckkraft <span class="hinweis" id="e-deck-wert"></span></label>
+          <input type="range" id="e-deck" min="10" max="100" step="5">
+          <label>Ecken abrunden</label>
+          <input type="range" id="e-rund" min="0" max="20" step="1">
+          <label>Position und Größe (%)</label>
+          <div class="zeile">
+            <input type="number" id="e-x" step="0.1" title="links"><input type="number" id="e-y" step="0.1" title="oben">
+            <input type="number" id="e-b" step="0.1" title="Breite"><input type="number" id="e-h" step="0.1" title="Höhe">
+          </div>
+          <div class="knoepfe" style="margin-top:10px">
+            <button class="zweit klein" id="e-ganz">Ganze Fläche</button>
+            <button class="zweit klein" id="e-mitte">Zentrieren</button>
+            <button class="zweit klein" id="e-vor">Nach vorne</button>
+            <button class="zweit klein" id="e-zurueck">Nach hinten</button>
+            <button class="zweit klein" id="e-dupl">Doppeln</button>
+            <button class="gefahr klein" id="e-weg">Entfernen</button>
+          </div>
+        </div>
+      </section>
+      <section>
+        <h2>Medien <span class="zusatz"><input id="pal-suche" placeholder="Suchen …" style="width:120px"></span></h2>
+        <div class="palette" id="palette"></div>
+        <div class="hinweis" id="pal-leer" hidden>Erst im Reiter „Upload“ Medien hochladen.</div>
+        <button class="zweit" id="pal-mehrfach" hidden style="margin-top:8px;width:100%">▦ Mehrfachauswahl für die Fotokollage …</button>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- ================= Kampagne ================= -->
+<div id="r-kampagne" class="reiter" hidden>
+  <div class="sende-leiste" id="sende-leiste">
+    <div class="text" id="sende-text"></div>
+    <button id="senden">Jetzt an Bildschirme senden</button>
+  </div>
+  <div class="kampagnen">
+    <section>
+      <h2>Kampagnen</h2>
+      <div id="kp-liste"></div>
+      <button id="kp-neu" style="margin-top:6px">+ Neue Kampagne</button>
+    </section>
+    <section id="kp-editor">
+      <div class="knoepfe">
+        <input id="kp-name" placeholder="Name der Kampagne, z. B. Grippeimpfung Herbst" style="flex:1; font-weight:600; font-size:16px">
+        <label class="haken"><input type="checkbox" id="kp-aktiv" checked> aktiv</label>
+      </div>
+      <div class="knoepfe" style="margin-top:10px; gap:18px">
+        <label class="haken" style="gap:8px">Priorität
+          <select id="kp-prio" style="width:auto">
+            <option value="1">1 – höchste (z. B. Sonderaktion)</option><option value="2">2 – hoch</option>
+            <option value="3">3 – normal</option><option value="4">4 – niedrig</option>
+            <option value="5">5 – niedrigste (Dauerprogramm)</option>
+          </select></label>
+        <label class="haken"><input type="checkbox" id="kp-endlos" checked> endlos wiederholen (fängt immer wieder von vorne an)</label>
+      </div>
+      <p class="hinweis" id="kp-prio-hilfe">Laufen auf einem Bildschirm mehrere Kampagnen gleichzeitig, zeigt er nur die mit der höchsten Priorität.
+        Gleich wichtige wechseln sich ab. Ohne „endlos“ läuft die Kampagne einmal durch (je Zeitfenster bzw. nach jedem Senden),
+        danach ist die nächste Priorität dran.</p>
+      <h3>1. Layouts und Reihenfolge</h3>
+      <div class="folge" id="kp-folge"></div>
+      <div class="hinweis" id="kp-gesamt" style="margin-top:6px"></div>
+      <div class="kp-vorrat">
+        <div class="knoepfe" style="margin-bottom:8px">
+          <strong style="flex:1">Verfügbare Layouts</strong>
+          <label for="kp-sort" class="hinweis" style="margin:0">Sortieren:</label>
+          <select id="kp-sort" style="width:auto"><option value="name">nach Name (A–Z)</option><option value="neu">nach Erstellungsdatum (neueste zuerst)</option><option value="alt">nach Erstellungsdatum (älteste zuerst)</option></select>
+          <button class="zweit" id="kp-layout-dazu" disabled>+ Hinzufügen</button>
+        </div>
+        <div class="kp-minis" id="kp-minis"></div>
+        <div class="hinweis" style="margin-top:6px">Doppelklick fügt ein Layout hinzu – oder anklicken und „Hinzufügen“.</div>
+      </div>
+      <h3>2. Zeitraum</h3>
+      <div class="gitter2" style="max-width:620px">
+        <div><label>Beginn</label><input type="datetime-local" id="kp-start"></div>
+        <div><label>Ende</label><input type="datetime-local" id="kp-ende"></div>
+      </div>
+      <label class="haken"><input type="checkbox" id="kp-ohne-ende"> ohne Ablaufdatum (läuft, bis sie abgeschaltet wird)</label>
+      <details id="kp-zeiten-det"><summary class="hinweis" style="cursor:pointer">Nur an bestimmten Tagen / zu bestimmten Uhrzeiten</summary>
+        <label>Wochentage</label>
+        <div class="wochentage" id="kp-tage"></div>
+        <div class="gitter2" style="max-width:420px">
+          <div><label>täglich von</label><input type="time" id="kp-von"></div>
+          <div><label>bis</label><input type="time" id="kp-bis"></div>
+        </div>
+        <p class="hinweis">Leer = ganztägig bzw. jeden Tag.</p>
+      </details>
+      <h3>3. Auf welchen Bildschirmen?</h3>
+      <label class="haken"><input type="checkbox" id="kp-alle"> <b>Alle Bildschirme</b> (auch später hinzukommende)</label>
+      <div id="kp-ziele-gruppen" class="ziele"></div>
+      <div id="kp-ziele-klienten" class="ziele" style="margin-top:4px"></div>
+      <div class="knoepfe" style="margin-top:16px">
+        <button id="kp-speichern">Speichern</button>
+        <button class="zweit" id="kp-vorschau">▶ Vorschau</button>
+        <button class="gefahr" id="kp-loeschen">Löschen</button>
+        <span id="kp-msg"></span>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- ================= Einstellungen ================= -->
+<div id="r-einstellungen" class="reiter" hidden>
+  <section style="max-width:760px">
+    <h2>Fernseher</h2>
+    <label>Auflösung des Fernsehers</label>
+    <select id="ein-aufl">
+      <option value="1920x1080">Full HD – 1920 × 1080 (üblich)</option>
+      <option value="1280x720">HD – 1280 × 720</option>
+      <option value="3840x2160">4K – 3840 × 2160 (Bilder schärfer, Videos bleiben Full HD)</option>
+      <option value="1366x768">1366 × 768 (ältere Fernseher)</option>
+      <option value="eigen">Eigene Angabe …</option>
+    </select>
+    <div class="gitter2" id="ein-eigen" hidden style="max-width:300px">
+      <div><label>Breite</label><input type="number" id="ein-b"></div>
+      <div><label>Höhe</label><input type="number" id="ein-h"></div>
+    </div>
+    <label>Ausrichtung</label>
+    <div class="segment" id="ein-ausr">
+      <button data-w="quer">▭ Querformat (Landscape)</button><button data-w="hoch">▯ Hochformat (Portrait)</button>
+    </div>
+    <p class="hinweis">Hochformat: Fernseher hochkant aufhängen, die Bildschirme drehen das Bild selbst.</p>
+    <p class="hinweis">Das ist der Standard für neue Bildschirme und Layouts. Jeder Bildschirm lässt sich in der Übersicht
+      einzeln einstellen.</p>
+    <label class="haken"><input type="checkbox" id="ein-hd"> Videos zusätzlich in Full HD umwandeln (für Raspberry Pi 4 und 5)</label>
+    <p class="hinweis">Ein Raspberry Pi 3 bekommt immer die 720p-Fassung – Full HD ruckelt dort.</p>
+    <h2 style="margin-top:22px">Wenn gerade keine Kampagne läuft</h2>
+    <div class="gitter2">
+      <div><label>Standardbild Querformat</label><select id="ein-std-quer"></select></div>
+      <div><label>Standardbild Hochformat</label><select id="ein-std-hoch"></select></div>
+    </div>
+    <p class="hinweis">Ohne Standardbild zeigt der Fernseher das ApoAid-Logo mit Uhrzeit und Datum.</p>
+    <label>Standard-Anzeigedauer je Layout (Sekunden)</label>
+    <input type="number" id="ein-dauer" min="1" style="width:120px">
+    <h2 style="margin-top:22px">Senden</h2>
+    <label class="haken"><input type="checkbox" id="ein-stuendlich"> Änderungen jede volle Stunde automatisch an die Bildschirme senden</label>
+    <p class="hinweis">Sofort senden geht jederzeit im Reiter „Kampagne“.</p>
+    <h2 style="margin-top:22px">Allgemein</h2>
+    <label>Titel</label><input id="ein-titel">
+    <label>Name im Netzwerk</label>
+    <div class="knoepfe"><span>http://</span><input id="ein-host" style="width:160px"><span>.local</span></div>
+    <p class="hinweis">Unter diesem Namen finden die Bildschirme den Server. Nur ändern, wenn es zwei ApoAid-TV-Server im selben Netz gibt.</p>
+    <div class="knoepfe" style="margin-top:14px"><button id="ein-speichern">Speichern</button><span id="ein-msg"></span></div>
+  </section>
+  <section style="max-width:760px" id="backup">
+    <h2>Backup</h2>
+    <div class="tipp-kasten"><b>Tipp:</b> Das Backup wenn möglich <b>nicht auf diesem PC</b> speichern, sondern auf einem
+      anderen PC, einer Netzwerkfreigabe (NAS) oder in einem Cloud-Speicher. Geht dieser PC kaputt, ist ein Backup auf
+      ihm sonst mit weg.</div>
+    <div id="bk-stand"></div>
+    <label>Wann?</label>
+    <div class="segment" id="bk-modus">
+      <button data-w="manuell">Von Hand</button><button data-w="automatisch">Automatisch jeden Tag</button>
+    </div>
+    <div class="knoepfe" id="bk-auto" hidden style="margin-top:8px">
+      <span>um</span><input type="time" id="bk-uhrzeit" style="width:auto">
+      <span>Uhr · die letzten</span><input type="number" id="bk-behalten" min="0" max="365" style="width:80px">
+      <span>automatischen Backups aufheben (0 = alle)</span>
+    </div>
+    <p class="hinweis" id="bk-auto-hilfe" hidden>Ist der PC zu dieser Uhrzeit aus, wird das Backup beim nächsten Start nachgeholt.
+      Von Hand erstellte Backups werden nie automatisch entfernt.</p>
+    <label>Wohin?</label>
+    <div class="segment" id="bk-art">
+      <button data-w="ordner">Ordner / Netzwerkfreigabe</button><button data-w="webdav">Cloud über WebDAV</button>
+    </div>
+    <div id="bk-ordner-feld">
+      <label>Ordner</label><input id="bk-ordner">
+      <p class="hinweis">Leer lassen = Desktop. Beispiele: <code>\\NAS\Backup\ApoAidTV</code> (Netzwerkfreigabe, SMB) ·
+        <code>D:\Backup</code> (USB-Festplatte) · Dropbox, Google Drive oder OneDrive: deren Desktop-Programm installieren
+        und hier den synchronisierten Ordner angeben, z. B. <code>C:\Users\Name\Dropbox\ApoAidTV</code>.</p>
+      <div class="gitter2" id="bk-smb" hidden>
+        <div><label>Benutzer der Freigabe</label><input id="bk-smb-benutzer" autocomplete="off" placeholder="z. B. NAS\backup"></div>
+        <div><label>Passwort der Freigabe</label><input type="password" id="bk-smb-passwort" autocomplete="new-password"></div>
+      </div>
+    </div>
+    <div id="bk-webdav-feld" hidden>
+      <label>WebDAV-Adresse</label><input id="bk-webdav-url" placeholder="https://cloud.example.de/remote.php/dav/files/NAME/ApoAidTV/">
+      <div class="gitter2">
+        <div><label>Benutzer</label><input id="bk-webdav-benutzer" autocomplete="off"></div>
+        <div><label>Passwort (bei Nextcloud: App-Passwort)</label><input type="password" id="bk-webdav-passwort" autocomplete="new-password"></div>
+      </div>
+      <p class="hinweis">Geht mit Nextcloud, ownCloud, MagentaCLOUD, STRATO HiDrive, pCloud, GMX/WEB.DE-Cloud und jedem
+        NAS mit WebDAV. Der Ordner wird angelegt, falls es ihn noch nicht gibt.</p>
+    </div>
+    <div class="knoepfe" style="margin-top:12px">
+      <button class="zweit" id="bk-speichern">Einstellungen speichern</button>
+      <button class="zweit" id="bk-testen">Verbindung testen</button>
+      <button id="bk-jetzt">Backup jetzt erstellen</button>
+      <a class="knopf-link" id="bk-download" href="/api/sicherung/herunterladen" title="Das Backup landet im Download-Ordner des Computers, an dem Sie gerade sitzen">⬇ Backup auf diesen Computer herunterladen</a>
+    </div>
+    <div id="bk-lauf" hidden style="margin-top:10px"><div id="bk-lauf-text"></div><div class="balken-rahmen"><div id="bk-lauf-balken" style="width:0"></div></div></div>
+    <div id="bk-msg" style="margin-top:8px"></div>
+
+    <h3 style="margin-top:22px">Wiederherstellen</h3>
+    <p class="hinweis">Spielt ein Backup komplett zurück: Medien, Layouts, Kampagnen, Bildschirme, Einstellungen und Passwort.
+      Der bisherige Stand wird dabei nicht gelöscht, sondern im Datenordner unter <code>vor-wiederherstellung-…</code> beiseitegelegt.
+      Die Bildschirme verbinden sich danach von selbst wieder.</p>
+    <label>Pfad der Backup-Datei</label>
+    <div class="knoepfe"><input id="bk-quelle" style="flex:1" placeholder="z. B. \\NAS\Backup\ApoAidTV\ApoAidTV-Backup-….zip">
+      <button id="bk-zurueck">Wiederherstellen</button></div>
+    <div class="knoepfe" style="margin-top:8px">
+      <button class="zweit" id="bk-liste-knopf">Backups am eingestellten Ziel anzeigen</button>
+      <button class="zweit" id="bk-datei-knopf">Backup-Datei von diesem Computer wählen …</button>
+      <input type="file" id="bk-datei" accept=".zip" hidden>
+    </div>
+    <div id="bk-liste" style="margin-top:8px"></div>
+  </section>
+  <section style="max-width:760px">
+    <h2>Passwort ändern</h2>
+    <div class="gitter2">
+      <div><label>Bisheriges Passwort</label><input type="password" id="pw-alt" autocomplete="current-password"></div>
+      <div><label>Neues Passwort</label><input type="password" id="pw-neu" autocomplete="new-password"></div>
+    </div>
+    <div class="knoepfe" style="margin-top:12px"><button class="zweit" id="pw-knopf">Passwort ändern</button><span id="pw-msg"></span></div>
+  </section>
+  <section style="max-width:760px">
+    <h2>Über diesen Server</h2>
+    <dl class="bs" style="border:0;padding:0" id="ueber"></dl>
+  </section>
+</div>
+</main>
+<footer><img src="/static/apoaid-logo.svg" alt="ApoAid" onerror="this.replaceWith('ApoAid')"> &nbsp;<span id="fuss-version"></span></footer>
+
+<div class="dialog" id="dialog" hidden><div class="innen">
+  <div class="knoepfe" style="margin-bottom:10px"><strong id="dlg-titel" style="flex:1"></strong><button class="zweit" id="dlg-zu">Schließen</button></div>
+  <div class="vorschau" id="dlg-flaeche"></div>
+  <div class="hinweis" id="dlg-info" style="margin-top:6px"></div>
+</div></div>
+
+<div class="dialog" id="mw-dlg" hidden><div class="innen">
+  <div class="knoepfe" style="margin-bottom:10px"><strong style="flex:1">Fotos und Videos für die Kollage auswählen</strong>
+    <input id="mw-suche" placeholder="Suchen …" style="width:180px">
+    <button class="zweit" id="mw-leeren">Auswahl leeren</button><button class="zweit" id="mw-abbruch">Abbrechen</button><button id="mw-ok" disabled>Hinzufügen</button></div>
+  <div class="hinweis" style="margin-bottom:8px">Nacheinander anklicken – die Reihenfolge der Klicks wird die Reihenfolge in der Kollage. Nochmal klicken nimmt ein Bild wieder heraus.</div>
+  <div class="mw-gitter" id="mw-gitter"></div>
+</div></div>
+
+<div class="dialog" id="bw-dlg" hidden><div class="innen">
+  <div class="knoepfe" style="margin-bottom:10px"><strong style="flex:1" id="bw-titel">Bild wählen</strong>
+    <input id="bw-suche" placeholder="Suchen …" style="width:180px"><button class="zweit" id="bw-abbruch">Abbrechen</button></div>
+  <div class="mw-gitter" id="bw-gitter"></div>
+</div></div>
+
+<div class="dialog" id="as-dlg" hidden><div class="innen">
+  <div class="knoepfe" style="margin-bottom:10px"><strong style="flex:1">Ausschnitt wählen</strong>
+    <label class="haken"><input type="checkbox" id="as-fest" checked> Seitenverhältnis des Rahmens</label>
+    <button class="zweit" id="as-ganz">Ganzes Bild</button><button class="zweit" id="as-abbruch">Abbrechen</button><button id="as-ok">Übernehmen</button></div>
+  <div class="as-flaeche" id="as-flaeche"><img id="as-bild" alt="" draggable="false"><div class="as-rahmen" id="as-rahmen">
+    <div class="griff" data-g="nw"></div><div class="griff" data-g="ne"></div><div class="griff" data-g="sw"></div><div class="griff" data-g="se"></div></div></div>
+  <div class="hinweis" style="margin-top:6px">Rahmen verschieben oder an den gelben Ecken größer/kleiner ziehen.</div>
+</div></div>
+
+<script src="/static/darstellung.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>

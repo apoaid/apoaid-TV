@@ -1,0 +1,8 @@
+[Unit]
+Description=ApoAid TV – neue Programmfassung vom Server einspielen
+
+[Path]
+PathExists=/run/apoaidtv/update
+
+[Install]
+WantedBy=multi-user.target

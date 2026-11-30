@@ -1,0 +1,15 @@
+[Unit]
+Description=ApoAid TV – Einstellungen von der SD-Karte übernehmen (apoaidtv.txt)
+After=NetworkManager.service local-fs.target
+Wants=NetworkManager.service
+Before=apoaidtv-netman.service apoaidtv-agent.service apoaidtv-kiosk.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/apoaidtv
+Environment=PYTHONPATH=/opt/apoaidtv/client PYTHONUNBUFFERED=1 APOAIDTV_BASE=/opt/apoaidtv
+ExecStart=/usr/bin/python3 -m tvclient.bootdatei
+TimeoutStartSec=90
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ApoAid TV – Bildschirm einrichten</title>
+<style>
+  :root { --rot: #c8102e; --grau: #666; --hg: #f2efea; --ok: #1a7f37; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--hg);
+         color: #1b1b1b; font-size: 17px; line-height: 1.45; }
+  header { background: #fff; border-bottom: 4px solid var(--rot); padding: 14px 18px; display: flex; gap: 12px; align-items: center; }
+  header img { height: 42px; }
+  header h1 { font-size: 21px; margin: 0; }
+  main { max-width: 640px; margin: 0 auto; padding: 14px; }
+  section { background: #fff; border-radius: 14px; padding: 18px; margin-bottom: 14px; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+  h2 { font-size: 19px; margin: 0 0 12px; display: flex; gap: 10px; align-items: center; }
+  h2 .nr { background: var(--rot); color: #fff; border-radius: 50%; width: 28px; height: 28px; display: grid;
+           place-items: center; font-size: 15px; flex: none; }
+  label { display: block; font-weight: 600; margin: 12px 0 4px; font-size: 15px; }
+  input, select { width: 100%; font-size: 17px; padding: 11px 12px; border: 1px solid #ccc; border-radius: 9px; background: #fff; }
+  input:focus, select:focus { outline: 2px solid var(--rot); border-color: transparent; }
+  button { font-size: 17px; padding: 12px 18px; border-radius: 10px; border: 0; background: var(--rot); color: #fff;
+           font-weight: 600; cursor: pointer; margin-top: 14px; }
+  button.zweit { background: #e9e4dc; color: #222; }
+  .hinweis { font-size: 14px; color: var(--grau); margin-top: 6px; }
+  .meldung { padding: 10px 12px; border-radius: 9px; margin-top: 12px; font-size: 15px; }
+  .meldung.ok { background: #e6f4ea; color: var(--ok); }
+  .meldung.fehler { background: #fde8eb; color: var(--rot); }
+  .status { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font-size: 15px; margin: 0; }
+  .status dt { color: var(--grau); } .status dd { margin: 0; font-weight: 600; }
+  .gruen { color: var(--ok); } .rot { color: var(--rot); }
+  details summary { cursor: pointer; color: var(--grau); font-size: 15px; margin-top: 10px; }
+  footer { text-align: center; color: #9a948b; font-size: 13px; padding: 10px 0 28px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header><img src="/static/apoaid-icon.svg" alt=""><h1>ApoAid TV – Bildschirm</h1></header>
+<main>
+<section id="login" hidden>
+  <h2>Anmelden</h2>
+  <label for="login-pw">Passwort dieses Bildschirms</label>
+  <input id="login-pw" type="password" autocomplete="current-password">
+  <button id="login-btn">Anmelden</button>
+  <div id="login-msg"></div>
+  <p class="hinweis">Das Passwort ist dasselbe wie für das Einrichtungs-WLAN „ApoAidTV-…“. Vergessen? Eine leere Datei
+    <b>apoaidtv-reset.txt</b> auf die SD-Karte (Partition „bootfs“) legen und den Pi neu starten.</p>
+</section>
+
+<div id="formular" hidden>
+  <section>
+    <h2>Zustand</h2>
+    <dl class="status" id="status"></dl>
+  </section>
+
+  <section>
+    <h2><span class="nr">1</span> WLAN der Apotheke</h2>
+    <p id="lan-info" class="meldung ok" hidden>Der Bildschirm ist per Netzwerkkabel verbunden – WLAN ist nicht nötig.</p>
+    <label for="ssid">WLAN</label>
+    <select id="ssid"></select>
+    <input id="ssid-hand" placeholder="WLAN-Name eingeben" hidden style="margin-top:8px">
+    <button class="zweit" id="suche-btn" style="margin-top:8px">Neu suchen</button>
+    <label for="wpw">WLAN-Passwort</label>
+    <input id="wpw" type="password" autocomplete="off">
+    <button id="wlan-btn">Verbinden</button>
+    <p class="hinweis">Ihr Handy verliert danach die Verbindung zum Einrichtungs-WLAN.
+      <b>Das Ergebnis erscheint auf dem Fernseher.</b> Klappt es nicht, ist das Einrichtungs-WLAN nach etwa einer Minute wieder da.</p>
+    <div id="wlan-msg"></div>
+  </section>
+
+  <section>
+    <h2><span class="nr">2</span> Bildschirm</h2>
+    <label for="name">Name <span class="hinweis">(z. B. „Schaufenster links“ – lässt sich auch am Server ändern)</span></label>
+    <input id="name" maxlength="60">
+    <label for="pw-neu">Neues Passwort für diesen Bildschirm <span class="hinweis">(optional, mind. 8 Zeichen)</span></label>
+    <input id="pw-neu" type="password" autocomplete="new-password">
+    <p class="hinweis">Gilt für diese Seite und das Einrichtungs-WLAN. Tipp: in KeePass oder einem anderen Passwortmanager ablegen.</p>
+    <details id="server-det"><summary>Serveradresse von Hand eingeben (nur falls nötig)</summary>
+      <label for="server">Adresse des ApoAid-TV-Servers</label>
+      <input id="server" placeholder="automatisch (tv.local)" inputmode="url">
+      <p class="hinweis">Normalerweise leer lassen: Der Bildschirm findet den Server von selbst. Nur eintragen, wenn das nicht klappt,
+        z. B. <b>192.168.1.20</b> oder <b>192.168.1.20:8080</b>.</p>
+    </details>
+    <button id="speichern">Speichern</button>
+    <button class="zweit" id="abgleich">Jetzt mit Server abgleichen</button>
+    <div id="speichern-msg"></div>
+  </section>
+</div>
+</main>
+<footer>ApoAid TV · <span id="version"></span></footer>
+<script>
+"use strict";
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function meldung(sel, text, ok) { $(sel).innerHTML = text ? `<div class="meldung ${ok ? "ok" : "fehler"}">${text}</div>` : ""; }
+async function api(pfad, daten) {
+  const r = await fetch(pfad, daten === undefined ? { cache: "no-store" } : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(daten) });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401) { zeigeLogin(); throw new Error("Bitte anmelden"); }
+  if (!r.ok) throw new Error(j.fehler || "Fehler " + r.status);
+  return j;
+}
+let erst = true;
+function zeigeLogin() { $("#login").hidden = false; $("#formular").hidden = true; }
+async function laden() {
+  let d;
+  try { d = await api("/api/einrichtung/status"); } catch (e) { return; }
+  $("#version").textContent = "Version " + d.version;
+  if (!d.angemeldet) return zeigeLogin();
+  $("#login").hidden = true; $("#formular").hidden = false;
+  const n = d.netz || {};
+  const art = { client: "WLAN „" + esc(n.ssid) + "“", ethernet: "Netzwerkkabel", ap: "Einrichtungs-WLAN „" + esc(n.ap_ssid) + "“" }[n.mode] || "–";
+  $("#status").innerHTML = `
+    <dt>Name</dt><dd>${esc(d.servername || d.name || "–")}</dd>
+    <dt>Netzwerk</dt><dd>${art}${n.ip ? " · " + esc(n.ip) : ""}</dd>
+    <dt>Server</dt><dd class="${d.verbunden ? "gruen" : "rot"}">${d.verbunden ? "verbunden (" + esc(d.server_gefunden) + ")" : esc(d.fehler || "nicht verbunden")}</dd>
+    <dt>Kampagnen</dt><dd>${d.plan.kampagnen.length ? d.plan.kampagnen.map(esc).join(", ") : "keine"}</dd>
+    <dt>Gerät</dt><dd>${esc(d.modell)}</dd>`;
+  $("#lan-info").hidden = n.mode !== "ethernet";
+  const netze = (n.scan || []).filter((x) => x.ssid);
+  const aktuell = $("#ssid").value;
+  $("#ssid").innerHTML = netze.map((x) => `<option value="${esc(x.ssid)}">${esc(x.ssid)} (${x.signal}%${x.security ? "" : ", offen"})</option>`).join("") +
+    `<option value="__hand">Anderes WLAN (Name eingeben) …</option>`;
+  if (aktuell) $("#ssid").value = aktuell; else if (n.wifi_ssid) $("#ssid").value = n.wifi_ssid;
+  $("#ssid-hand").hidden = $("#ssid").value !== "__hand";
+  if (erst) { $("#name").value = d.name || d.servername || ""; $("#server").value = d.server || ""; $("#server-det").open = !!d.server; erst = false; }
+}
+$("#ssid").onchange = () => { $("#ssid-hand").hidden = $("#ssid").value !== "__hand"; };
+$("#login-btn").onclick = async () => {
+  try { await api("/api/einrichtung/anmelden", { passwort: $("#login-pw").value }); laden(); }
+  catch (e) { meldung("#login-msg", esc(e.message), false); }
+};
+$("#login-pw").onkeydown = (e) => { if (e.key === "Enter") $("#login-btn").click(); };
+$("#suche-btn").onclick = async () => {
+  await api("/api/einrichtung/wlan_suchen", {}).catch(() => {});
+  meldung("#wlan-msg", "Suche läuft … (dauert etwa 10 Sekunden)", true);
+  setTimeout(async () => { await laden(); meldung("#wlan-msg", ""); }, 10000);
+};
+$("#wlan-btn").onclick = async () => {
+  const ssid = $("#ssid").value === "__hand" ? $("#ssid-hand").value.trim() : $("#ssid").value;
+  if (!ssid) return meldung("#wlan-msg", "Bitte ein WLAN auswählen.", false);
+  try { await api("/api/einrichtung/wlan", { ssid, password: $("#wpw").value }); meldung("#wlan-msg", `Verbinde mit „${esc(ssid)}“ … Bitte auf den Fernseher schauen.`, true); }
+  catch (e) { meldung("#wlan-msg", esc(e.message), false); }
+};
+$("#speichern").onclick = async () => {
+  const d = { name: $("#name").value, server: $("#server").value };
+  if ($("#pw-neu").value) d.passwort = $("#pw-neu").value;
+  try { await api("/api/einrichtung/speichern", d); $("#pw-neu").value = ""; meldung("#speichern-msg", "Gespeichert.", true); laden(); }
+  catch (e) { meldung("#speichern-msg", esc(e.message), false); }
+};
+$("#abgleich").onclick = async () => { await api("/api/einrichtung/abgleich", {}).catch(() => {}); meldung("#speichern-msg", "Abgleich angestoßen …", true); setTimeout(laden, 5000); };
+laden(); setInterval(laden, 5000);
+</script>
+</body>
+</html>

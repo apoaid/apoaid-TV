@@ -1,0 +1,193 @@
+# ApoAid TV
+
+Digital Signage für Apotheken: Ein **Server** auf dem Apotheken-PC verwaltet alles, **Raspberry Pis** an den
+Fernsehern zeigen die Kampagnen. Bedienung im Browser unter **http://tv.local**, mit Passwort geschützt.
+
+```
+ Apotheken-PC (Windows)                       Raspberry Pi am Fernseher (beliebig viele)
+ ┌─────────────────────────────┐   WLAN/LAN   ┌──────────────────────────────────────┐
+ │ ApoAid-TV-Server            │◄────────────►│ meldet sich alle 20 s, lädt Plan +   │
+ │  • Weboberfläche tv.local   │  findet den  │ Medien in den eigenen Speicher und   │
+ │  • ffmpeg wandelt Medien um │  Server über │ spielt auch weiter, wenn der PC aus  │
+ │  • sendet stündlich oder    │  tv.local    │ ist. Einrichtung per Handy wie beim  │
+ │    auf Knopfdruck           │  + Rundruf   │ Notdienst-Navigator.                 │
+ └─────────────────────────────┘              └──────────────────────────────────────┘
+```
+
+## Einrichten mit einem Klick (Windows, für Laien)
+
+**[ApoAidTV-Setup.exe herunterladen](https://github.com/apoaid/apoaid-tv/releases/download/setup/ApoAidTV-Setup.exe)**
+und doppelklicken. Ein Fenster führt Schritt für Schritt durch alles:
+
+1. **Server einrichten:** prüft, ob im Netz schon ein ApoAid-TV-Server läuft (dann mit Warnung und der Frage, ob er
+   *wirklich* abgeschaltet ist), und installiert ihn bzw. bringt ihn auf den neuesten Stand.
+2. **SD-Karte bespielen:** Karte in den Kartenleser stecken und auswählen. Gezeigt werden nur Wechseldatenträger
+   (USB, SD), nie die Festplatte. Vor dem Löschen kommen ein Haken und eine letzte Sicherheitsfrage.
+3. **Netzwerk:** WLAN-Name und Passwort sind schon aus den WLAN-Einstellungen des PCs eingetragen (bitte prüfen).
+   Alternativ: Netzwerkkabel oder später per QR-Code am Fernseher. Optional ein Name wie „Schaufenster links“.
+4. Das fertige Karten-Image wird von GitHub geladen (nur beim ersten Mal, etwa 1 GB, dann zwischengespeichert in
+   `C:\ProgramData\ApoAidTV\sd-karte`), auf die Karte geschrieben und zur Kontrolle zurückgelesen. Die WLAN-Daten
+   kommen als `apoaidtv.txt` dazu.
+5. Karte in den Pi, Pi an den Fernseher, Strom an. Nach 3–5 Minuten erscheint er in der Übersicht.
+
+Weitere Karten später: Desktop-Verknüpfung **„ApoAid TV – SD-Karte bespielen“**.
+
+**Windows warnt beim ersten Start** („Der Computer wurde durch Windows geschützt“), weil das Setup-Programm nicht
+kostenpflichtig signiert ist: auf **„Weitere Informationen“** und dann **„Trotzdem ausführen“** klicken.
+
+Das Setup holt sich bei jedem Start die neueste Fassung von GitHub. Das Karten-Image muss nur selten neu gebaut werden
+(siehe [image/README.md](image/README.md)): Der Pi bringt sich nach dem ersten Kontakt mit dem Server selbst auf den
+neuesten Stand.
+
+## Server installieren
+
+### Windows: ein Befehl (für Fortgeschrittene)
+
+PowerShell öffnen und eingeben:
+
+```powershell
+irm https://raw.githubusercontent.com/apoaid/apoaid-tv/stabil/windows/install.ps1 | iex
+```
+
+Windows fragt nach Administratorrechten. Danach laufen nacheinander:
+
+- Ist ApoAid TV auf dem PC schon installiert, fragt der Installer, ob die vorhandene Version überschrieben werden
+  soll (die Daten bleiben erhalten).
+- Danach wird geprüft, ob im Netzwerk schon ein ApoAid-TV-Server läuft. Dann nennt der Installer Computername und
+  IP-Adresse des anderen Servers und fragt, ob trotzdem installiert werden soll (Vorgabe: nein, denn zwei Server
+  würden sich um die Bildschirme streiten). Bei „ja“ folgt die Sicherheitsfrage, ob der andere Server **wirklich**
+  abgeschaltet ist; danach prüft der Installer erneut und warnt, falls er noch antwortet. Mit `$env:APOAIDTV_JA = 1` laufen alle Fragen mit der Vorgabe durch.
+- Python (eigene Kopie in `C:\Program Files\ApoAidTV`, ein vorhandenes Python bleibt unberührt), ffmpeg und das
+  PDF-Werkzeug poppler werden geladen.
+- Im Task-Manager heißt der Server **ApoAid TV Server** (ApoAidTV.exe).
+- Eine Windows-Aufgabe startet den Server **beim Hochfahren**, auch ohne Anmeldung.
+- Die Firewall gibt den Server für die Bildschirme frei.
+- Auf dem Desktop erscheint die Verknüpfung „ApoAid TV“.
+
+Ohne Internetzugang zu GitHub: Projektordner auf den PC kopieren und `windows\installieren.cmd` doppelklicken.
+
+Derselbe Befehl aktualisiert später. Die Daten in `C:\ProgramData\ApoAidTV` bleiben erhalten.
+`windows\deinstallieren.ps1` entfernt das Programm, `windows\passwort-zuruecksetzen.ps1` hilft bei vergessenem Passwort.
+
+**Warum nicht Docker unter Windows?** Docker Desktop braucht WSL2, Virtualisierung im BIOS und einen
+Neustart. Es startet erst, wenn sich jemand anmeldet. Vor allem reicht es die Netzwerk-Rundrufe (mDNS)
+nicht ins Apothekennetz durch, also fänden die Bildschirme den Server unter `tv.local` nicht. Die
+Windows-Installation hat diese Probleme nicht und braucht nichts außer sich selbst.
+
+### Linux, Synology & Co.: Docker
+
+```bash
+docker compose -f docker/docker-compose.yml up -d --build
+```
+
+Nutzt `network_mode: host`, damit `tv.local` und die Suche der Bildschirme funktionieren. Die Daten liegen in `docker/daten/`.
+
+### Ohne Installation (zum Ausprobieren)
+
+```bash
+cd server && python3 -m tvserver --port 8080     # braucht nur Python 3 + ffmpeg
+```
+
+## Bildschirm (Raspberry Pi) einrichten
+
+Am einfachsten mit dem Setup-Programm (siehe oben). Ohne Windows: das Karten-Image
+[ApoAidTV-Pi.img.zip](https://github.com/apoaid/apoaid-tv/releases/download/pi-image/ApoAidTV-Pi.img.zip) mit dem
+Raspberry Pi Imager („Eigenes Image“) auf die Karte schreiben und danach auf dem sichtbaren Teil der Karte eine Datei
+`apoaidtv.txt` anlegen:
+
+```
+WLAN_NAME=Apotheke
+WLAN_PASSWORT=geheim
+BILDSCHIRM_NAME=Schaufenster links
+```
+
+Ohne diese Datei zeigt der Fernseher die Einrichtung per QR-Code. Nach der Übernahme heißt die Datei
+`apoaidtv-eingerichtet.txt` und enthält kein Passwort mehr.
+
+Von Hand auf einem frischen Raspberry Pi OS:
+
+1. Raspberry Pi OS Lite (64 bit) auf die SD-Karte, im Imager SSH einschalten.
+2. Auf dem Pi:
+   `curl -fsSL https://raw.githubusercontent.com/apoaid/apoaid-tv/stabil/client/einrichten-online.sh | sudo bash`,
+   danach `sudo reboot`.
+3. Der Fernseher zeigt Name und Passwort des Einrichtungs-WLANs `ApoAidTV-XXXX` samt QR-Code. Mit dem Handy
+   verbinden, das Apotheken-WLAN wählen, fertig. Der Pi sucht den Server dann selbst und erscheint in der Übersicht.
+
+Danach ist der Bildschirm im Apothekennetz unter `http://apoaidtv.local/einrichtung` erreichbar (Name,
+Passwort, feste Serveradresse). Werksreset: leere Datei `apoaidtv-reset.txt` auf die Boot-Partition legen.
+
+**Empfohlen: Raspberry Pi 4** (2 GB reichen). Er spielt Videos in Full HD flüssig. Ein Pi 3B+ geht auch,
+bekommt aber nur 720p.
+
+| Pi | Videos |
+|----|--------|
+| **Pi 4 (empfohlen)** | 1080p (Einstellung „Videos zusätzlich in Full HD umwandeln“) |
+| Pi 5 | 1080p, wie Pi 4 |
+| Pi 3B+ | 720p (gemessen: 1080p verwirft im Browser 22 % der Bilder, 720p läuft flüssig) |
+
+Der Ton ist bei jedem neuen Bildschirm aus. Einschalten lässt er sich je Bildschirm in der **Übersicht** (Haken „Ton“).
+
+**Der Server aktualisiert sich selbst** (Windows-Installation): Er schaut alle 6 Stunden in die Datei `VERSION` im
+Zweig `stabil` auf GitHub. Ist sie höher, installiert er die neue Version, wenn in *Einstellungen → Über diesen
+Server* „automatisch“ an ist (Vorgabe), sonst per Knopf „Jetzt aktualisieren“. Dafür startet er eine einmalige
+Windows-Aufgabe, die `windows/install.ps1` aus dem Zweig `stabil` ohne Rückfragen ausführt; Protokoll in
+`C:\ProgramData\ApoAidTV\aktualisierung.log`. Die Daten bleiben unberührt. Freigeben einer neuen Version:
+Entwicklung auf `main`, dann `VERSION` hochzählen und `main` nach `stabil` übernehmen.
+
+**Updates kommen von selbst.** Wer den Server aktualisiert (Installer erneut ausführen bzw. neues Docker-Abbild),
+aktualisiert damit auch alle Bildschirme. Der Server nennt bei jeder Meldung (alle 20 s) einen Fingerabdruck
+seines Pi-Programms. Weicht der vom installierten ab, lädt der Pi das Paket (rund 100 KB), prüft den Fingerabdruck,
+spielt es ein und startet Anzeige und Dienst neu. Der Fernseher ist dabei ein paar Sekunden schwarz. Die bisherige
+Fassung bleibt in `/var/lib/apoaidtv/update/vorher`. In der Übersicht steht so lange „wird aktualisiert …“. Ein
+neues SD-Karten-Image ist dafür nicht nötig. Nur ein Pi, der noch **vor** dem Auto-Update eingerichtet wurde,
+braucht einmal `sudo ./client/install.sh`.
+Systemeinstellungen (z. B. der Grafikspeicher des Pi 3) ändert das Update nicht; dafür `install.sh`.
+Hinweis: Der Pi vertraut dem Server, den er im Apothekennetz findet. Wer dort einen falschen Server aufstellt,
+könnte den Bildschirmen auch ein falsches Programm schicken – das Apothekennetz sollte also kein offenes Gäste-WLAN sein.
+
+## Die Reiter
+
+| Reiter | Inhalt |
+|--------|--------|
+| **Übersicht** | Bildschirme mit Status, **Speicher-Füllstand**, **Warnung bei zu hoher Auflösung für den jeweiligen Pi**, Verbindungsdauer, aktueller Kampagne, Temperatur, **Auflösung und Ausrichtung je Bildschirm**, Ton (Standard aus), Bildschirmfoto (öffnet sich nach wenigen Sekunden groß), „Name zeigen“, Neustart; Gruppen; **Monatskalender** (Farbe je Bildschirm); Protokoll |
+| **Upload** | Drag-&-Drop-Feld für Bilder, Videos und **PDFs** (jede Seite wird ein Bild), Fortschritt beim Hochladen und Umwandeln, Mediathek; **Bilder und Videos um 90° drehen** (wird neu umgewandelt, Rahmen in den Layouts drehen mit) |
+| **Layout** | Format quer/hoch; Bilder, Videos und PDF-Seiten aus der Mediathek auf die Fläche ziehen, verschieben, an den Ecken vergrößern (Seitenverhältnis bleibt, Umschalt = frei); **Ausschnitt wählen** (nur einen Teil eines Bildes/einer PDF-Seite zeigen); Füllen/Einpassen/Strecken mit Erklärung; Texte; Hintergrundfarbe oder **Hintergrundbild**; **Fotokollage**: Haken setzen, Sekunden je Foto, Übergang (20 Arten, z. B. Überblenden, Schieben, Wischen, Kreis, Zoom, langsamer Zoom, oder zufällig) und Reihenfolge (wie im Streifen oder jeden Tag neu gemischt). Fotos, PDF-Seiten und Videos lassen sich mischen, Videos laufen in voller Länge, Texte bleiben stehen; **Mehrfachauswahl**: Fenster mit allen Medien, die Reihenfolge der Klicks wird die Reihenfolge der Kollage; Vorschau |
+| **Kampagne** | Layouts aus dem **Vorrat mit Miniaturen** (sortiert nach Name oder Erstellungsdatum; Doppelklick oder markieren + „Hinzufügen“), Reihenfolge per Ziehen, Dauer oder „bis Videoende“, Beginn/Ende oder **ohne Ablaufdatum**, Wochentage/Uhrzeiten, Bildschirme und Gruppen; **Priorität 1–5** (laufen mehrere Kampagnen, zeigt der Bildschirm nur die wichtigste) und **endlos wiederholen** (sonst ein Durchlauf, danach die nächste Priorität); **„Jetzt an Bildschirme senden“** (sonst zur vollen Stunde). Gelöschte Kampagnen verschwinden sofort von den Bildschirmen. |
+| **Einstellungen** | **Backup** (siehe unten), Standard-Auflösung und -Ausrichtung (je Bildschirm in der Übersicht änderbar), **Standardbild für Quer- und Hochformat** (Auswahl mit Miniaturen), wenn keine Kampagne läuft (sonst Logo mit Uhrzeit), Full-HD-Fassung, Standarddauer, stündliches Senden, Passwort |
+
+Oben rechts im Kopf: **„Bildschirme jetzt aktualisieren“** schickt alle Änderungen sofort an die Bildschirme.
+
+## Backup
+
+Unter **Einstellungen → Backup**. Ein Backup ist eine Zip-Datei mit allem: Medien (Originale und umgewandelte
+Fassungen), Layouts, Kampagnen, Bildschirme, Einstellungen und Passwort.
+
+* **Von Hand** („Backup jetzt erstellen“) oder **automatisch jeden Tag** zu einer Uhrzeit. War der PC aus, wird das
+  Backup beim nächsten Start nachgeholt. Vom automatischen Backup werden die letzten *n* aufgehoben, von Hand
+  erstellte nie entfernt.
+* **Ziel:** ein Ordner. Leer lassen heißt Desktop; der Windows-Dienst läuft als SYSTEM, deshalb landet es auf dem
+  „Öffentlichen Desktop“, den jeder Benutzer sieht. Auch eine **Netzwerkfreigabe** (`\\NAS\Backup`, mit Benutzer und
+  Passwort) oder eine USB-Festplatte geht. Oder ein Cloud-Speicher über **WebDAV** (Nextcloud, ownCloud,
+  MagentaCLOUD, HiDrive, pCloud, GMX/WEB.DE …). **Dropbox, Google Drive, OneDrive:** deren Desktop-Programm
+  installieren und den synchronisierten Ordner als Ziel angeben. Eine direkte Anbindung bräuchte eine eigene
+  App-Registrierung bei Dropbox/Google und wäre für Apotheken unnötig kompliziert.
+* **„Backup auf diesen Computer herunterladen“** speichert es im Download-Ordner des Computers, an dem man sitzt.
+* **Wiederherstellen:** Pfad der Backup-Datei angeben, ein Backup am Ziel auswählen oder eine Datei vom eigenen
+  Computer hochladen. Der bisherige Stand wird **nicht gelöscht**, sondern im Datenordner unter
+  `vor-wiederherstellung-<Zeit>` beiseitegelegt. Ein Backup lässt sich so auch auf einen neuen PC umziehen;
+  die Bildschirme finden ihn von selbst wieder.
+* Liegt das letzte Backup **mehr als 5 Tage** zurück oder ist das letzte fehlgeschlagen, erscheint oben ein roter
+  Hinweis mit „Jetzt Backup erstellen“.
+
+## Technik
+
+- Server: Python 3 (nur Standardbibliothek) + ffmpeg. Eigener kleiner mDNS-Responder für `tv.local` und UDP-Rundruf auf Port 47820 als zweiter Weg.
+- Videos: H.264 High, yuv420p, höchstens 30 Bilder/s, AAC, `faststart`, je eine 720p- und 1080p-Fassung (Erfahrungen aus dem OTR-Automaten: `ffprobe -of json=sv=ignore`, `+genpts`, Fortschritt über `-progress`).
+- **Kollagen** rechnet der Server mit ffmpeg zu einem nahtlos endlosen Video (Full HD + 720p), Stück für Stück, damit
+  der Speicherbedarf klein bleibt (gemessen gut 700 MB). Grund: Übergänge im Browser ruckeln auf dem Pi 3 (Zoom 10–20
+  Bilder/s), ein fertiges Video läuft dort ohne verworfene Bilder. Bis das Video fertig ist, macht der Browser die
+  Übergänge selbst.
+- Pi 3: Der Installer erhöht den Grafikspeicher (CMA) auf 384 MB. Mit 256 MB belegt Chromium in Full HD schon rund
+  190 MB und stürzt bei Bildwechseln ab.
+- Layouts werden im Editor und auf dem Fernseher mit **derselben** Datei gezeichnet (`gemeinsam/darstellung.js`), in Originalauflösung aufgebaut und skaliert. Was man im Editor sieht, zeigt der Fernseher.
+- Pi: Chromium im Kiosk-Modus (cage), WLAN-Wächter und Captive Portal vom Notdienst-Navigator übernommen.

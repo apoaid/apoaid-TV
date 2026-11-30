@@ -1,0 +1,36 @@
+[Unit]
+Description=ApoAid TV – Bildschirm (Chromium im Kiosk-Modus)
+After=systemd-user-sessions.service apoaidtv-agent.service
+Wants=apoaidtv-agent.service
+Conflicts=getty@tty1.service plymouth-quit.service
+After=plymouth-quit.service plymouth-start.service
+OnFailure=plymouth-quit.service
+
+[Service]
+User=kiosk
+PAMName=login
+TTYPath=/dev/tty1
+StandardInput=tty
+StandardOutput=journal
+StandardError=journal
+UtmpIdentifier=tty1
+UtmpMode=user
+Environment=XDG_SESSION_TYPE=wayland
+# unsichtbarer Mauszeiger (es gibt keine Maus; cage würde sonst einen Pfeil in die Mitte malen)
+Environment=XCURSOR_PATH=/opt/apoaidtv/client/system/cursor XCURSOR_THEME=unsichtbar XCURSOR_SIZE=24
+ExecStartPre=/bin/sh -c 'for i in $(seq 1 30); do /usr/bin/curl -fs http://127.0.0.1/api/health >/dev/null && exit 0; sleep 1; done; exit 0'
+# Startbild stehen lassen, bis der Browser das erste Bild zeichnet (+ = als root)
+ExecStartPre=-+/usr/bin/plymouth quit --retain-splash
+# kiosk-start.sh stellt den Bildtakt ein (30 Hz, siehe dort) und startet dann Chromium
+ExecStart=/usr/bin/cage -d -- /opt/apoaidtv/client/system/kiosk-start.sh \
+  --kiosk --lang=de --accept-lang=de-DE,de --noerrdialogs --disable-infobars --no-first-run --incognito \
+  --disable-session-crashed-bubble --disable-features=Translate,TranslateUI,MediaRouter \
+  --check-for-update-interval=31536000 --password-store=basic \
+  --disk-cache-dir=/dev/null --overscroll-history-navigation=0 --disable-pinch \
+  --ozone-platform=wayland --autoplay-policy=no-user-gesture-required \
+  http://127.0.0.1/anzeige
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=graphical.target

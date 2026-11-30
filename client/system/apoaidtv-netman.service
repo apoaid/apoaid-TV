@@ -1,0 +1,17 @@
+[Unit]
+Description=ApoAid TV – Netzwerk-Wächter (WLAN / Einrichtungs-WLAN)
+After=NetworkManager.service
+Requires=NetworkManager.service
+
+[Service]
+Type=notify
+NotifyAccess=main
+WorkingDirectory=/opt/apoaidtv
+Environment=PYTHONPATH=/opt/apoaidtv/client PYTHONUNBUFFERED=1 APOAIDTV_BASE=/opt/apoaidtv
+ExecStart=/usr/bin/python3 -m tvclient.netman
+Restart=always
+RestartSec=5
+WatchdogSec=300
+
+[Install]
+WantedBy=multi-user.target

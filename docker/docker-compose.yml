@@ -1,0 +1,19 @@
+# ApoAid TV – Server
+#   docker compose -f docker/docker-compose.yml up -d --build      (im Projektordner)
+# "network_mode: host" ist nötig: Nur so können die Bildschirme den Server über tv.local (mDNS)
+# und per Rundruf finden. Das klappt unter Linux (auch Synology). Docker Desktop unter Windows/macOS
+# reicht solche Rundrufe nicht ins Netz durch – dort die Windows-Installation nehmen.
+services:
+  apoaidtv:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: apoaidtv-server
+    container_name: apoaidtv
+    network_mode: host
+    environment:
+      - APOAIDTV_PORT=80          # belegt? z. B. 8080 – dann im Browser http://tv.local:8080
+      - TZ=Europe/Berlin
+    volumes:
+      - ./daten:/daten
+    restart: unless-stopped

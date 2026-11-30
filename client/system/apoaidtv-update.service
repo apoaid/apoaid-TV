@@ -1,0 +1,7 @@
+[Unit]
+Description=ApoAid TV – neue Programmfassung vom Server einspielen
+
+[Service]
+Type=oneshot
+ExecStart=/opt/apoaidtv/client/system/update.sh
+TimeoutStartSec=300
