@@ -292,3 +292,13 @@ Fassungen), Layouts, Kampagnen, Bildschirme, Einstellungen und Passwort.
   190 MB und stürzt bei Bildwechseln ab.
 - Layouts werden im Editor und auf dem Fernseher mit **derselben** Datei gezeichnet (`gemeinsam/darstellung.js`), in Originalauflösung aufgebaut und skaliert. Was man im Editor sieht, zeigt der Fernseher.
 - Pi: Chromium im Kiosk-Modus (cage), WLAN-Wächter und Captive Portal vom Notdienst-Navigator übernommen.
+
+## Lizenz
+
+ApoAid TV ist freie Software: Sie dürfen das Programm nach den Bedingungen der
+**GNU General Public License, Version 3** ([LICENSE](LICENSE)) nutzen, weitergeben und verändern.
+Veränderte Fassungen müssen wieder unter der GPLv3 und mit Quelltext weitergegeben werden.
+Das Programm wird ohne jede Gewährleistung bereitgestellt.
+
+Ausgenommen ist das ApoAid-Logo: © saarcastic, alle Rechte vorbehalten, siehe
+[doku/logo/RECHTE.md](doku/logo/RECHTE.md).
