@@ -14,6 +14,7 @@ $ProgressPreference = "SilentlyContinue"
 $Repo  = if ($env:APOAIDTV_REPO)  { $env:APOAIDTV_REPO }  else { "apoaid/apoaid-tv" }
 $Zweig = if ($env:APOAIDTV_ZWEIG) { $env:APOAIDTV_ZWEIG } else { "stabil" }
 $InstallUrl = "https://raw.githubusercontent.com/$Repo/$Zweig/windows/install.ps1"
+$BildschirmUrl = "https://raw.githubusercontent.com/$Repo/$Zweig/windows/bildschirm-install.ps1"
 $ImageUrl   = "https://github.com/$Repo/releases/download/pi-image/ApoAidTV-Pi.img.zip"
 $ShaUrl     = "$ImageUrl.sha256"
 $Daten      = Join-Path $env:ProgramData "ApoAidTV"
@@ -301,19 +302,23 @@ $seiteStart = {
           "  -  pro Bildschirm: einen Raspberry Pi (Modell 3, 4 oder 5) mit Netzteil, eine microSD-Karte (mind. 16 GB) und ein HDMI-Kabel`n" +
           "  -  einen Kartenleser fuer die microSD-Karte (oft schon im PC oder als kleiner USB-Stecker)`n" +
           "  -  etwa 20 Minuten Zeit") | Out-Null
-    if ($Installiert) {
-        Kasten "ApoAid TV ist auf diesem PC schon installiert. Was moechten Sie tun?" $gelb | Out-Null
-        $script:rbAkt = New-Object Windows.Forms.RadioButton
-        $script:rbAkt.Text = "Programm auf den neuesten Stand bringen und danach SD-Karten bespielen"
-        $script:rbAkt.Location = New-Object Drawing.Point(40, $script:y); $script:rbAkt.AutoSize = $true; $script:rbAkt.Checked = $true
-        $script:y += 32
-        $script:rbKarte = New-Object Windows.Forms.RadioButton
-        $script:rbKarte.Text = "Nur eine SD-Karte fuer einen Bildschirm bespielen"
-        $script:rbKarte.Location = New-Object Drawing.Point(40, $script:y); $script:rbKarte.AutoSize = $true
-        $inhalt.Controls.AddRange(@($script:rbAkt, $script:rbKarte))
+    Text "Was moechten Sie tun?" -Fett -abstand 6 | Out-Null
+    function Wahl($text) {
+        $r = New-Object Windows.Forms.RadioButton
+        $r.Text = $text; $r.Location = New-Object Drawing.Point(40, $script:y); $r.AutoSize = $true
+        $r.MaximumSize = New-Object Drawing.Size(740, 0)
+        $inhalt.Controls.Add($r); $script:y += $r.PreferredSize.Height + 8
+        return $r
     }
+    $script:rbAkt = Wahl $(if ($script:Installiert) { "Die Zentrale auf diesem PC auf den neuesten Stand bringen (danach SD-Karten bespielen)" }
+                           else { "Dieser PC wird die Zentrale (Server): hier wird gestaltet (danach SD-Karten bespielen)" })
+    $script:rbKarte = Wahl "Nur eine SD-Karte fuer einen Raspberry Pi bespielen"
+    $script:rbSchaufenster = Wahl "Dieser PC steht im Schaufenster und zeigt die Kampagnen im Vollbild (statt eines Raspberry Pi)"
+    $script:rbAkt.Checked = $true
     $script:weiter = {
-        if ($Installiert -and $script:rbKarte.Checked) { Zeige $seiteKarte } else { Zeige $seitePruefen }
+        if ($script:rbKarte.Checked) { Zeige $seiteKarte }
+        elseif ($script:rbSchaufenster.Checked) { Zeige $seiteBildschirm }
+        else { $script:installArt = "server"; Zeige $seitePruefen }
     }
 }
 
@@ -385,14 +390,18 @@ $seitePruefen = {
 }
 
 # ================================================================ Seite: Installation
+$script:installArt = "server"
 $seiteInstall = {
-    Leeren "Schritt 1: Server einrichten" "ApoAid TV wird auf diesem PC installiert"
+    $bs = $script:installArt -eq "bildschirm"
+    if ($bs) { Leeren "Schaufenster-PC einrichten" "Das Bildschirm-Programm wird installiert" }
+    else { Leeren "Schritt 1: Server einrichten" "ApoAid TV wird auf diesem PC installiert" }
     $knopfZurueck.Enabled = $false; $knopfWeiter.Enabled = $false
     $script:instStatus = Text "Das Installationsprogramm wird geladen ..." -Fett
     $script:instBalken = Balken
     $script:instBalken.Style = "Marquee"; $script:instBalken.MarqueeAnimationSpeed = 30
-    Text ("Das dauert etwa 3 bis 10 Minuten (Python, Videowerkzeug ffmpeg und das Programm selbst werden geladen). " +
-          "Sie koennen in der Zeit etwas anderes machen.") | Out-Null
+    Text $(if ($bs) { "Das dauert etwa 2 bis 5 Minuten." } else {
+          "Das dauert etwa 3 bis 10 Minuten (Python, Videowerkzeug ffmpeg und das Programm selbst werden geladen). " +
+          "Sie koennen in der Zeit etwas anderes machen." }) | Out-Null
     $script:instLog = New-Object Windows.Forms.TextBox
     $script:instLog.Multiline = $true; $script:instLog.ReadOnly = $true; $script:instLog.ScrollBars = "Vertical"
     $script:instLog.Font = New-Object Drawing.Font("Consolas", 9)
@@ -403,7 +412,7 @@ $seiteInstall = {
     New-Item -ItemType Directory -Force -Path $tmp | Out-Null
     $skript = Join-Path $tmp "install.ps1"
     try {
-        Invoke-WebRequest $InstallUrl -OutFile $skript -UseBasicParsing
+        Invoke-WebRequest $(if ($bs) { $BildschirmUrl } else { $InstallUrl }) -OutFile $skript -UseBasicParsing
     } catch {
         $script:instBalken.Style = "Blocks"
         $script:instStatus.Text = "Das Installationsprogramm konnte nicht aus dem Internet geladen werden."
@@ -417,6 +426,11 @@ $seiteInstall = {
     $script:instErr = Join-Path $tmp "fehler.txt"
     $env:APOAIDTV_JA = "1"; $env:APOAIDTV_TROTZDEM = "1"; $env:APOAIDTV_KEIN_BROWSER = "1"
     $env:APOAIDTV_REPO = $Repo; $env:APOAIDTV_ZWEIG = $Zweig
+    if ($bs) {
+        $env:APOAIDTV_NAME = $script:bsPcName
+        $env:APOAIDTV_AUTOLOGIN_BENUTZER = $script:alBenutzer
+        $env:APOAIDTV_AUTOLOGIN_PASSWORT = $script:alPasswort
+    }
     $script:instProz = Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$skript`"" `
         -RedirectStandardOutput $script:instOut -RedirectStandardError $script:instErr -NoNewWindow -PassThru
     $script:beschaeftigt = $true
@@ -432,7 +446,11 @@ $seiteInstall = {
         $script:tick = $null; $script:beschaeftigt = $false
         $script:instBalken.Style = "Blocks"
         $fehler = ""; try { $fehler = [IO.File]::ReadAllText($script:instErr).Trim() } catch {}
-        if ($text -match "Fertig! ApoAid TV laeuft") {
+        if ($text -match "Fertig! Dieser PC ist jetzt ein ApoAid-TV-Bildschirm") {
+            $script:instBalken.Value = 1000
+            $env:APOAIDTV_AUTOLOGIN_PASSWORT = ""; $script:alPasswort = ""
+            Zeige $seiteBildschirmFertig -OhneVerlauf
+        } elseif ($text -match "Fertig! ApoAid TV laeuft") {
             $script:instBalken.Value = 1000
             $m = [regex]::Match($text, "Auf diesem PC:\s+(\S+)")
             $script:adresse = if ($m.Success) { $m.Groups[1].Value } else { "http://localhost" }
@@ -444,6 +462,74 @@ $seiteInstall = {
             if ($fehler) { $script:instLog.AppendText("`r`n`r`nFEHLER:`r`n$fehler") }
             $knopfWeiter.Text = "Nochmal versuchen"; $knopfWeiter.Enabled = $true
             $script:weiter = { Zeige $seiteInstall -OhneVerlauf }
+        }
+    }
+}
+
+# ================================================================ Seite: Schaufenster-PC (Einstellungen)
+$seiteBildschirm = {
+    Leeren "Schaufenster-PC einrichten" "Dieser PC zeigt die Kampagnen im Vollbild"
+    Text ("Nach jeder Anmeldung startet auf diesem PC automatisch die aktuelle Kampagne im Vollbild (mit Microsoft Edge). " +
+          "Er holt sich die Inhalte von der Zentrale, wie ein Raspberry Pi, und spielt auch weiter, wenn die Zentrale aus ist.") | Out-Null
+    $script:bsSuche = Text "Einen Moment - suche die Zentrale im Netzwerk ..." -farbe ([Drawing.Color]::DimGray)
+    $form.Refresh()
+    $z = Andere-Server
+    if ($z.Count) { $script:bsSuche.Text = "Zentrale gefunden:  " + ((Server-Text $z).Trim()); $script:bsSuche.ForeColor = [Drawing.Color]::DarkGreen }
+    else {
+        $script:bsSuche.Text = ("Im Netzwerk wurde (noch) keine Zentrale gefunden. Das ist in Ordnung, wenn sie gerade aus ist - der Bildschirm sucht sie spaeter selbst. " +
+                                "Sie muss aber im selben Netzwerk wie dieser PC laufen.")
+        $script:bsSuche.ForeColor = [Drawing.Color]::DarkOrange
+    }
+    $script:y = $script:bsSuche.Bottom + 14
+    Text "Name des Bildschirms (freiwillig, z. B. Schaufenster rechts):" -abstand 4 | Out-Null
+    $script:bsPcNameFeld = New-Object Windows.Forms.TextBox
+    $script:bsPcNameFeld.Location = New-Object Drawing.Point(30, $script:y); $script:bsPcNameFeld.Width = 446; $script:bsPcNameFeld.MaxLength = 60
+    $inhalt.Controls.Add($script:bsPcNameFeld); $script:y += 44
+    $script:alAn = New-Object Windows.Forms.CheckBox
+    $script:alAn.Text = "Windows meldet sich beim Einschalten automatisch an (empfohlen - sonst startet die Anzeige erst nach der Anmeldung)"
+    $script:alAn.Location = New-Object Drawing.Point(30, $script:y); $script:alAn.AutoSize = $true; $script:alAn.MaximumSize = New-Object Drawing.Size(750, 0)
+    $script:alAn.Checked = $true
+    $inhalt.Controls.Add($script:alAn); $script:y += $script:alAn.PreferredSize.Height + 8
+    Text "Benutzername:" -x 56 -abstand 4 | Out-Null
+    $script:alName = New-Object Windows.Forms.TextBox
+    $script:alName.Location = New-Object Drawing.Point(56, $script:y); $script:alName.Width = 300; $script:alName.Text = $env:USERNAME
+    $inhalt.Controls.Add($script:alName); $script:y += 40
+    Text "Passwort dieses Benutzers (zum Anmelden an Windows; leer lassen, wenn es keins gibt):" -x 56 -abstand 4 | Out-Null
+    $script:alPw = New-Object Windows.Forms.TextBox
+    $script:alPw.Location = New-Object Drawing.Point(56, $script:y); $script:alPw.Width = 300; $script:alPw.UseSystemPasswordChar = $true
+    $inhalt.Controls.Add($script:alPw); $script:y += 40
+    Text ("Hinweis: Das Passwort wird dafuer in Windows hinterlegt. Am besten fuer den Schaufenster-PC ein eigenes Windows-Konto " +
+          "ohne wichtige Daten verwenden. Bei Anmeldung nur per PIN/Microsoft-Konto klappt die automatische Anmeldung evtl. nicht.") -x 56 -farbe ([Drawing.Color]::DimGray) | Out-Null
+    $script:alAn.Add_CheckedChanged({ $script:alName.Enabled = $script:alAn.Checked; $script:alPw.Enabled = $script:alAn.Checked })
+    $script:weiter = {
+        $script:bsPcName = $script:bsPcNameFeld.Text.Trim()
+        $script:alBenutzer = if ($script:alAn.Checked) { $script:alName.Text.Trim() } else { "" }
+        $script:alPasswort = if ($script:alAn.Checked) { $script:alPw.Text } else { "" }
+        if ($script:alAn.Checked -and -not $script:alBenutzer) { [Windows.Forms.MessageBox]::Show("Bitte den Benutzernamen eintragen.", "ApoAid TV") | Out-Null; return }
+        if ($script:alAn.Checked -and -not $script:alPasswort) {
+            if ([Windows.Forms.MessageBox]::Show("Kein Passwort eingetragen. Hat der Benutzer wirklich kein Passwort?", "ApoAid TV", "YesNo", "Question") -ne "Yes") { return }
+        }
+        $script:installArt = "bildschirm"
+        Zeige $seiteInstall
+    }
+}
+
+# ================================================================ Seite: Schaufenster-PC fertig
+$seiteBildschirmFertig = {
+    Leeren "Der Schaufenster-PC ist eingerichtet!" "So geht es weiter"
+    $knopfZurueck.Visible = $false
+    Kasten "Ab jetzt startet nach jeder Anmeldung automatisch die aktuelle Kampagne im Vollbild." $gruen | Out-Null
+    Text "1.  Starten Sie den PC einmal neu. Danach laeuft die Anzeige (der erste Start kann eine Minute dauern)." | Out-Null
+    Text ("2.  Der Bildschirm erscheint in ApoAid TV unter " + [char]0x201E + "Uebersicht" + [char]0x201C + ". Dort waehlen Sie wie bei jedem Bildschirm, was er zeigt.") | Out-Null
+    Text "Den PC kurz fuer etwas anderes benutzen:" -Fett -abstand 4 | Out-Null
+    Text ("Alt+F4 druecken (schliesst die Anzeige) und innerhalb einer Minute auf dem Desktop " + [char]0x201E + "ApoAid TV Bildschirm an-aus" + [char]0x201C +
+          " doppelklicken. Danach mit derselben Verknuepfung wieder einschalten. Ohne Pause startet die Anzeige nach einer Minute von selbst wieder.") | Out-Null
+    Text "Bildschirmschoner und Standby sind ausgeschaltet. Neue Versionen spielt der PC von selbst ein." -farbe ([Drawing.Color]::DimGray) | Out-Null
+    $knopfWeiter.Text = "Jetzt neu starten"
+    $knopfAbbruch.Text = "Spaeter"
+    $script:weiter = {
+        if ([Windows.Forms.MessageBox]::Show("Den PC jetzt neu starten? Bitte vorher alles andere speichern.", "ApoAid TV", "YesNo", "Question") -eq "Yes") {
+            & shutdown /r /t 5 | Out-Null; $form.Close()
         }
     }
 }

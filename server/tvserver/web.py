@@ -152,7 +152,8 @@ class App:
         def schicken():
             try:
                 roh = json.dumps({"befehl": was, "token": k.get("token", "")}).encode()
-                req = urllib.request.Request(f"http://{_url_host(k['ip'])}/api/server/befehl", data=roh,
+                port = f":{k['port']}" if k.get("port") and k["port"] != 80 else ""
+                req = urllib.request.Request(f"http://{_url_host(k['ip'])}{port}/api/server/befehl", data=roh,
                                              headers={"Content-Type": "application/json"})
                 with urllib.request.urlopen(req, timeout=4) as r:
                     if json.load(r).get("ok"):
@@ -611,6 +612,8 @@ def bauen(app):
                 k.update(zuletzt=jetzt, ip=self.client_address[0],
                          version=str(d.get("version") or "")[:20], modell=str(d.get("modell") or "")[:80],
                          modell_klasse=str(d.get("modell_klasse") or "")[:10],
+                         port=int(d["port"]) if str(d.get("port") or "").isdigit() and 0 < int(d["port"]) < 65536 else 80,
+                         system=str(d.get("system") or "pi")[:10],
                          geraet=str(d.get("hostname") or "")[:60], spielt=d.get("spielt"),
                          plan_stand=d.get("plan_stand"), cache=d.get("cache"), temp=d.get("temp"),
                          uhr_abweichung=round(jetzt - float(d.get("zeit") or jetzt), 1),

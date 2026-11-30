@@ -39,6 +39,23 @@ Das Setup holt sich bei jedem Start die neueste Fassung von GitHub. Das Karten-I
 (siehe [image/README.md](image/README.md)): Der Pi bringt sich nach dem ersten Kontakt mit dem Server selbst auf den
 neuesten Stand.
 
+## Windows-PC als Schaufenster-Bildschirm (statt Raspberry Pi)
+
+Im Setup-Programm „Dieser PC steht im Schaufenster“ wählen (oder von Hand, PowerShell als Administrator:
+`irm https://raw.githubusercontent.com/apoaid/apoaid-tv/stabil/windows/bildschirm-install.ps1 | iex`).
+
+- Dasselbe Bildschirm-Programm wie auf dem Pi (eigenes Python in `C:\ProgramData\ApoAidTV-Bildschirm`), lokal auf
+  Port 8765. Microsoft Edge zeigt die Kampagne im Vollbild-Kiosk (ersatzweise Google Chrome).
+- Die Windows-Aufgabe „ApoAid TV Bildschirm“ startet alles **nach jeder Anmeldung**. Das Setup kann die automatische
+  Anmeldung beim Einschalten einrichten (Passwort wird dafür in Windows hinterlegt – am besten ein eigenes Konto
+  für den Schaufenster-PC).
+- Bildschirmschoner und Standby sind aus. Geht Edge zu, startet er nach einer Minute wieder.
+- Pausieren: Alt+F4, dann Desktop-Verknüpfung **„ApoAid TV Bildschirm an-aus“**; damit auch wieder einschalten.
+- Updates holt er sich wie die Pis vom Server. „Neustart“ in der Übersicht startet den PC neu,
+  „Bildschirmfoto“ funktioniert auch.
+- Kennung `pc-…` aus der Windows-MachineGuid. Entfernen: `C:\ProgramData\ApoAidTV-Bildschirm\bildschirm-deinstallieren.ps1`.
+- Zentrale und Schaufenster dürfen auch derselbe PC sein (Server Port 80, Bildschirm Port 8765).
+
 ## Server installieren
 
 ### Windows: ein Befehl (für Fortgeschrittene)

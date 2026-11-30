@@ -35,6 +35,7 @@ WEB = os.path.join(config.BASE, "client", "web")
 GEMEINSAM = os.path.join(config.BASE, "gemeinsam")
 AUFLOESUNG = os.path.join(config.RUN, "aufloesung")
 FERTIG = os.path.join(config.STATE, "fertig.json")    # überlebt Neustarts (Chromium läuft inkognito)   # liest kiosk-start.sh
+PORT = int(os.environ.get("APOAIDTV_PORT", "80"))
 TAKT = 20                  # Sekunden zwischen zwei Meldungen an den Server
 SUCH_PORT = 47820
 OWN_HOSTS = {"localhost", "127.0.0.1", "10.42.0.1"}
@@ -54,12 +55,15 @@ def version(fingerabdruck=None):
     return v + ("-" + fingerabdruck[:7] if fingerabdruck else "")
 
 
+WINDOWS = os.name == "nt"
+
+
 def modell():
     try:
         with open("/proc/device-tree/model") as f:
             m = f.read().strip("\0 \n")
     except OSError:
-        m = platform.machine() + " " + platform.node()
+        m = (f"Windows-PC {platform.release()}" if WINDOWS else platform.machine()) + " " + platform.node()
     klasse = "pc"
     if "Raspberry Pi 5" in m:
         klasse = "pi5"
@@ -170,7 +174,8 @@ class Abgleich(threading.Thread):
                  "version": self.ag.version, "modell": m, "modell_klasse": klasse, "hostname": socket.gethostname(),
                  "spielt": self.ag.spielt, "plan_stand": plan.get("stand"), "temp": temperatur(),
                  "cache": f"{belegt / 1e6:.0f} MB Medien, {frei / 1e9:.1f} GB frei", "zeit": time.time(),
-                 "bildschirm": self.ag.bildschirm, "meldungen": self.meldungen[:10], "programm": self.ag.programm}
+                 "bildschirm": self.ag.bildschirm, "meldungen": self.meldungen[:10], "programm": self.ag.programm,
+                 "port": PORT, "system": "windows" if WINDOWS else "pi"}
         daten["speicher"] = {"gesamt": platte.total, "frei": frei, "medien": belegt}
         if self.laedt:
             daten["speicher"]["laedt"] = f"lädt {self.laedt['datei']} ({self.laedt['fertig'] * 100 // max(1, self.laedt['gesamt'])} %)"
@@ -387,7 +392,11 @@ class Agent:
         elif b == "identifizieren":
             self.overlay = {"text": self.servername or self.cfg.get("name") or socket.gethostname(), "bis": time.time() + 20}
         elif b == "neustart":
-            config.atomic_write(config.NEUSTART, str(time.time()))
+            if WINDOWS:     # Schaufenster-PC neu starten (normale Benutzer dürfen das)
+                subprocess.run(["shutdown", "/r", "/t", "15", "/c", "ApoAid TV: Neustart vom Server angefordert"],
+                               creationflags=0x08000000)
+            else:
+                config.atomic_write(config.NEUSTART, str(time.time()))
         elif b == "foto":
             threading.Thread(target=self.foto, daemon=True).start()
 
@@ -407,12 +416,28 @@ class Agent:
                 self.abgleich.meldungen.append(problem)
             self.letzte_videofehler = problem
 
+    def foto_windows(self):
+        """Bildschirmfoto unter Windows (halbe Größe, PNG) – mit PowerShell, ohne Zusatzprogramme."""
+        ps = ("Add-Type -AssemblyName System.Windows.Forms,System.Drawing;"
+              "$b=[Windows.Forms.SystemInformation]::VirtualScreen;"
+              "$g=New-Object Drawing.Bitmap $b.Width,$b.Height;$d=[Drawing.Graphics]::FromImage($g);"
+              "$d.CopyFromScreen($b.Left,$b.Top,0,0,$g.Size);"
+              "$k=New-Object Drawing.Bitmap $g,([int]($b.Width/2)),([int]($b.Height/2));"
+              "$m=New-Object IO.MemoryStream;$k.Save($m,[Drawing.Imaging.ImageFormat]::Png);"
+              "[Console]::OpenStandardOutput().Write($m.ToArray(),0,$m.Length)")
+        r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps], capture_output=True,
+                           timeout=30, creationflags=0x08000000)
+        return r
+
     def foto(self):
-        env = dict(os.environ, XDG_RUNTIME_DIR=f"/run/user/{os.getuid()}", WAYLAND_DISPLAY="wayland-0")
         try:
-            r = subprocess.run(["grim", "-s", "0.5", "-l", "1", "-"], capture_output=True, env=env, timeout=30)
+            if WINDOWS:
+                r = self.foto_windows()
+            else:
+                env = dict(os.environ, XDG_RUNTIME_DIR=f"/run/user/{os.getuid()}", WAYLAND_DISPLAY="wayland-0")
+                r = subprocess.run(["grim", "-s", "0.5", "-l", "1", "-"], capture_output=True, env=env, timeout=30)
             if r.returncode != 0 or not r.stdout:
-                raise RuntimeError(r.stderr.decode(errors="replace")[:200] or "grim ohne Bild")
+                raise RuntimeError(r.stderr.decode(errors="replace")[:200] or "kein Bild")
             q = urllib.parse.urlencode({"id": self.id, "token": self.cfg.get("token", "")})
             req = urllib.request.Request(f"http://{self.abgleich.server}/api/klient/foto?{q}", data=r.stdout,
                                          headers={"Content-Type": "image/png"})
@@ -431,7 +456,7 @@ class Agent:
              "spielt_da": self.bildschirm is not None}
         if self.overlay and self.overlay["bis"] > time.time():
             z["overlay"] = self.overlay["text"]
-        if netz.get("mode") == "ap" or (not netz and not self.cfg.get("configured")):
+        if not WINDOWS and (netz.get("mode") == "ap" or (not netz and not self.cfg.get("configured"))):
             ssid = netz.get("ap_ssid") or "ApoAidTV"
             pw = self.ap_passwort()
             z["einrichtung"] = {"ssid": ssid, "passwort": pw,
@@ -659,9 +684,8 @@ class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
 def main():
     logging.basicConfig(level=logging.INFO, format="%(name)s: %(message)s", stream=sys.stdout)
     ag = Agent()
-    port = int(os.environ.get("APOAIDTV_PORT", "80"))
-    srv = Server(("", port), bauen(ag))
-    log.info("ApoAid TV Bildschirm %s, Kennung %s, Port %d", ag.version, ag.id, port)
+    srv = Server(("", PORT), bauen(ag))
+    log.info("ApoAid TV Bildschirm %s, Kennung %s, Port %d", ag.version, ag.id, PORT)
     ag.abgleich.start()
     sdnotify.ready()
     srv.serve_forever()

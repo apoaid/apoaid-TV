@@ -80,10 +80,30 @@ def initial_ap_password():
 
 
 def geraete_id():
-    """Feste Kennung aus /etc/machine-id (bleibt bei Neuinstallation des Programms gleich)."""
-    try:
-        with open("/etc/machine-id") as f:
-            roh = f.read().strip()
-    except OSError:
-        roh = secrets.token_hex(16)
-    return "pi-" + hashlib.sha256(("apoaidtv:" + roh).encode()).hexdigest()[:14]
+    """Feste Kennung aus /etc/machine-id bzw. unter Windows der MachineGuid (bleibt bei
+    Neuinstallation des Programms gleich)."""
+    roh, praefix = None, "pi-"
+    if os.name == "nt":
+        praefix = "pc-"
+        try:
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Cryptography",
+                                0, winreg.KEY_READ | winreg.KEY_WOW64_64KEY) as k:
+                roh = winreg.QueryValueEx(k, "MachineGuid")[0]
+        except OSError:
+            roh = None
+    else:
+        try:
+            with open("/etc/machine-id") as f:
+                roh = f.read().strip()
+        except OSError:
+            roh = None
+    if not roh:      # notfalls einmal würfeln und merken
+        merk = os.path.join(STATE, "geraete-id")
+        try:
+            with open(merk) as f:
+                roh = f.read().strip()
+        except OSError:
+            roh = secrets.token_hex(16)
+            atomic_write(merk, roh)
+    return praefix + hashlib.sha256(("apoaidtv:" + roh).encode()).hexdigest()[:14]
