@@ -1,0 +1,9 @@
+# ApoAid TV – Startbild: füllt den Bildschirm (1920×1080-Vorlage, passend skaliert), keine Meldungen
+Window.SetBackgroundTopColor(0.933, 0.922, 0.902);
+Window.SetBackgroundBottomColor(0.933, 0.922, 0.902);
+bild = Image("startbild.png");
+f = Math.Min(Window.GetWidth() / bild.GetWidth(), Window.GetHeight() / bild.GetHeight());
+bild = bild.Scale(bild.GetWidth() * f, bild.GetHeight() * f);
+logo = Sprite(bild);
+logo.SetX(Window.GetX() + Window.GetWidth() / 2 - bild.GetWidth() / 2);
+logo.SetY(Window.GetY() + Window.GetHeight() / 2 - bild.GetHeight() / 2);

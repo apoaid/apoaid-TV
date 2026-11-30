@@ -68,4 +68,9 @@ done
 [ "$NETZ" = 1 ] && systemctl restart apoaidtv-netman.service
 systemctl restart apoaidtv-agent.service
 systemctl restart apoaidtv-kiosk.service
+# Startbild (Plymouth) nachziehen; ältere Installationen haben plymouth noch nicht.
+# Im Hintergrund, weil apt und der Neubau der initramfs eine Weile dauern.
+systemd-run --no-block --unit=apoaidtv-startbild --collect bash -c \
+  "command -v plymouth-set-default-theme >/dev/null || apt-get install -y --no-install-recommends plymouth; bash $DEST/client/system/startbild/einrichten.sh" \
+  >/dev/null 2>&1 || true
 echo "Programm aktualisiert ($IST)"

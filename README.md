@@ -17,7 +17,14 @@ Fernsehern zeigen die Kampagnen. Bedienung im Browser unter **http://tv.local**,
 ## Einrichten mit einem Klick (Windows, für Laien)
 
 **[ApoAidTV-Setup.exe herunterladen](https://github.com/apoaid/apoaid-tv/releases/download/setup/ApoAidTV-Setup.exe)**
-und doppelklicken. Ein Fenster führt Schritt für Schritt durch alles:
+und doppelklicken.
+
+> [!IMPORTANT]
+> **Wichtig:** Windows warnt beim ersten Start („Der Computer wurde durch Windows geschützt“), weil das
+> Setup-Programm nicht kostenpflichtig signiert ist: auf **„Weitere Informationen“** und dann
+> **„Trotzdem ausführen“** klicken.
+
+Ein Fenster führt Schritt für Schritt durch alles:
 
 1. **Server einrichten:** prüft, ob im Netz schon ein ApoAid-TV-Server läuft (dann mit Warnung und der Frage, ob er
    *wirklich* abgeschaltet ist), und installiert ihn bzw. bringt ihn auf den neuesten Stand.
@@ -31,9 +38,6 @@ und doppelklicken. Ein Fenster führt Schritt für Schritt durch alles:
 5. Karte in den Pi, Pi an den Fernseher, Strom an. Nach 3–5 Minuten erscheint er in der Übersicht.
 
 Weitere Karten später: Desktop-Verknüpfung **„ApoAid TV – SD-Karte bespielen“**.
-
-**Windows warnt beim ersten Start** („Der Computer wurde durch Windows geschützt“), weil das Setup-Programm nicht
-kostenpflichtig signiert ist: auf **„Weitere Informationen“** und dann **„Trotzdem ausführen“** klicken.
 
 Das Setup holt sich bei jedem Start die neueste Fassung von GitHub. Das Karten-Image muss nur selten neu gebaut werden
 (siehe [image/README.md](image/README.md)): Der Pi bringt sich nach dem ersten Kontakt mit dem Server selbst auf den
@@ -99,11 +103,42 @@ Windows-Installation hat diese Probleme nicht und braucht nichts außer sich sel
 
 ### Linux, Synology & Co.: Docker
 
+Ordner anlegen und hineinwechseln (auf einer Synology z. B. `/volume1/docker/apoaid-TV`):
+
 ```bash
-docker compose -f docker/docker-compose.yml up -d --build
+mkdir -p ~/docker/apoaid-TV/daten && cd ~/docker/apoaid-TV
 ```
 
-Nutzt `network_mode: host`, damit `tv.local` und die Suche der Bildschirme funktionieren. Die Daten liegen in `docker/daten/`.
+Dort eine Datei `docker-compose.yml` mit diesem Inhalt anlegen:
+
+```yaml
+services:
+  apoaidtv:
+    build:
+      context: https://github.com/apoaid/apoaid-tv.git#stabil   # baut direkt aus GitHub, kein Herunterladen nötig
+      dockerfile: docker/Dockerfile
+    image: apoaidtv-server
+    container_name: apoaidtv
+    network_mode: host            # nötig, damit die Bildschirme den Server über tv.local finden
+    environment:
+      - APOAIDTV_PORT=80          # Port 80 belegt (z. B. Synology)? 8080 nehmen, dann http://tv.local:8080
+      - TZ=Europe/Berlin
+    volumes:
+      - ./daten:/daten            # alle Daten liegen in docker/apoaid-TV/daten
+    restart: unless-stopped
+```
+
+Starten (und später genauso aktualisieren):
+
+```bash
+docker compose up -d --build
+```
+
+Auf der Synology geht das auch im **Container Manager → Projekt → Erstellen**: Pfad `/docker/apoaid-TV` wählen und
+den Inhalt oben einfügen. `network_mode: host` ist nötig, damit `tv.local` und die Suche der Bildschirme
+funktionieren. Docker Desktop unter Windows/macOS reicht diese Rundrufe nicht ins Netz durch, dort die
+Windows-Installation nehmen. Wer das Projekt ohnehin geklont hat, kann auch
+`docker compose -f docker/docker-compose.yml up -d --build` nehmen (Daten dann in `docker/daten/`).
 
 ### Ohne Installation (zum Ausprobieren)
 
@@ -124,7 +159,8 @@ WLAN_PASSWORT=geheim
 BILDSCHIRM_NAME=Schaufenster links
 ```
 
-Ohne diese Datei zeigt der Fernseher die Einrichtung per QR-Code. Nach der Übernahme heißt die Datei
+Beim Einschalten zeigt der Fernseher das ApoAid-TV-Logo und eine kurze Liste, was man für die erste Einrichtung
+bereitlegen sollte (Vorlage: `tools/startbild.html`). Ohne diese Datei zeigt der Fernseher die Einrichtung per QR-Code. Nach der Übernahme heißt die Datei
 `apoaidtv-eingerichtet.txt` und enthält kein Passwort mehr.
 
 Von Hand auf einem frischen Raspberry Pi OS:

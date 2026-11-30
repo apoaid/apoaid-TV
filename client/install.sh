@@ -20,7 +20,7 @@ CHROMIUM=chromium
 apt-cache show chromium >/dev/null 2>&1 || CHROMIUM=chromium-browser
 apt-get install -y --no-install-recommends \
   python3 python3-segno network-manager iw rfkill avahi-daemon libnss-mdns curl git \
-  cage "$CHROMIUM" fonts-liberation2 fonts-dejavu-core wlr-randr grim
+  cage "$CHROMIUM" fonts-liberation2 fonts-dejavu-core wlr-randr grim plymouth
 [ -x /usr/bin/chromium ] || ln -sf "$(command -v chromium-browser)" /usr/bin/chromium
 
 echo "== Benutzer"
@@ -76,6 +76,8 @@ CONFIG=/boot/firmware/config.txt; [ -f $CONFIG ] || CONFIG=/boot/config.txt
 if [ -f $CONFIG ] && ! grep -qE '# (ApoAid TV|Notdienstanzeige)' $CONFIG; then
   printf '\n# ApoAid TV\ndisable_splash=1\ndtparam=watchdog=on\ndtoverlay=disable-bt\n' >> $CONFIG
 fi
+# Startbild beim Einschalten (ApoAid-TV-Logo + Checkliste) statt Textmeldungen
+bash client/system/startbild/einrichten.sh || echo "Startbild nicht übernommen"
 # Pi 3: mehr Grafikspeicher (CMA). Mit den üblichen 256 MB belegt Chromium in Full HD schon
 # rund 190 MB; Fotokollagen und Übergänge bringen ihn dann zum Absturz, danach zeichnet er
 # ohne Grafikkarte und ruckelt. 384 MB sind bei 1 GB Arbeitsspeicher unbedenklich (ungenutzter

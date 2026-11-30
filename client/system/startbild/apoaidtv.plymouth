@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=ApoAid TV
+Description=Startbild von ApoAid TV
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/apoaidtv
+ScriptFile=/usr/share/plymouth/themes/apoaidtv/apoaidtv.script
