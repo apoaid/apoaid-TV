@@ -253,7 +253,9 @@ könnte den Bildschirmen auch ein falsches Programm schicken – das Apothekenne
 
 Hat der Bildschirm einen Touchscreen, kann man durch die Layouts der laufenden Kampagne wischen:
 **nach links** zum nächsten, **nach rechts** zum vorigen. Unten zeigen kurz Punkte, an welcher Stelle man ist.
-Danach läuft die Kampagne mit der normalen Anzeigedauer weiter. Bei hochkant gedrehten Fernsehern gilt die
+Danach läuft die Kampagne mit der normalen Anzeigedauer weiter. **Nach oben wischen** öffnet eine Übersicht mit
+allen Layouts der laufenden Kampagne (das gerade gezeigte ist rot umrandet). Antippen zeigt das Layout, nach unten
+wischen schließt die Übersicht. Solange sie offen ist, wechselt nichts. Nach 30 Sekunden ohne Berührung schließt sie sich von selbst. Bei hochkant gedrehten Fernsehern gilt die
 Richtung so, wie man auf das Bild schaut. Das klappt am Raspberry Pi und am Schaufenster-PC.
 
 ## Die Reiter

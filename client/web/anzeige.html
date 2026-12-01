@@ -15,6 +15,19 @@
   #wisch.an { opacity: 1; }
   #wisch i { width: 1.6vh; height: 1.6vh; border-radius: 50%; background: rgba(255,255,255,.45); }
   #wisch i.jetzt { background: #fff; }
+  /* Nach oben wischen: Übersicht der Layouts der laufenden Kampagne */
+  #uebersicht { position: absolute; inset: 0; z-index: 60; background: rgba(12,12,12,.92); color: #fff; display: none;
+                flex-direction: column; padding: 4vh 4vw; box-sizing: border-box; }
+  #uebersicht.an { display: flex; }
+  #uebersicht h2 { margin: 0 0 .6vh; font-size: 4vh; }
+  #uebersicht .tipp { font-size: 2.2vh; color: #bbb; margin-bottom: 2.5vh; }
+  #uebersicht .gitter { flex: 1; display: grid; gap: 2.4vh; align-content: center; min-height: 0; }
+  #uebersicht .kachel { display: flex; flex-direction: column; min-height: 0; }
+  #uebersicht .bild { position: relative; flex: 1; min-height: 0; overflow: hidden; border-radius: 1vh; background: #000;
+                      outline: .4vh solid rgba(255,255,255,.18); }
+  #uebersicht .kachel.jetzt .bild { outline: .6vh solid var(--rot); }
+  #uebersicht .name { font-size: 2.1vh; margin-top: .8vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #uebersicht .kachel.jetzt .name::before { content: "▶ "; color: var(--rot); }
   #dreh { position: absolute; left: 0; top: 0; width: 100vw; height: 100vh; overflow: hidden; transform-origin: 0 0; }
   .ebene { position: absolute; inset: 0; opacity: 0; transition: opacity .6s ease; overflow: hidden; }
   .ebene.an { opacity: 1; }
@@ -94,6 +107,7 @@
   <div id="overlay"></div>
   <div id="punkt"></div>
   <div id="wisch"></div>
+  <div id="uebersicht"><h2 id="ue-titel"></h2><div class="tipp">Antippen zeigt das Layout · nach unten wischen schließt</div><div class="gitter" id="ue-gitter"></div></div>
 </div>
 <div id="version"></div>
 
@@ -212,6 +226,7 @@ function pruefeLaufend() {
 
 function weiter() {
   clearTimeout(uhr);
+  if (uebersichtOffen) uebersichtZu(false);
   if (!plan) return;
   // eben gezeigtes Layout war das letzte einer Kampagne ohne "endlos" -> Durchlauf erledigt
   if (aktuell && aktuell.k.endlos === false && aktuell.k.eintraege.indexOf(aktuell.e) === aktuell.k.eintraege.length - 1) {
@@ -277,7 +292,7 @@ let stapel = 1;
    gedreht, gilt die Richtung so, wie man auf das Bild schaut. */
 let wischStart = null, wischUhr = null;
 function wischen(richtung) {
-  if (!plan || vorbereitung || !laeuft || !aktuell) return;
+  if (!plan || vorbereitung || !laeuft || !aktuell || uebersichtOffen) return;
   const folge = aktiveFolge().length ? aktiveFolge() : standardFolge();
   if (folge.length < 2) return;
   if (richtung < 0) { idx = (idx - 2 + 2 * folge.length) % folge.length; aktuell = null; }   // zurück: kein „Durchlauf fertig“
@@ -286,14 +301,77 @@ function wischen(richtung) {
   w.innerHTML = folge.length <= 30 ? folge.map((_, i) => `<i class="${i === jetztIdx ? "jetzt" : ""}"></i>`).join("") : "";
   w.classList.add("an"); clearTimeout(wischUhr); wischUhr = setTimeout(() => w.classList.remove("an"), 2000);
 }
+let uebersichtOffen = false, uebersichtUhr = null;
+function uebersichtZu(neustarten) {
+  if (!uebersichtOffen) return;
+  uebersichtOffen = false; clearTimeout(uebersichtUhr);
+  const u = $("#uebersicht");
+  u.querySelectorAll("video").forEach((v) => { v.removeAttribute("src"); v.load(); });
+  u.classList.remove("an"); $("#ue-gitter").innerHTML = "";
+  if (neustarten && aktuell) {   // ohne Auswahl geschlossen: aktuelles Layout läuft mit voller Dauer weiter
+    const vs = Array.from(document.querySelectorAll(".ebene.an video"));
+    planeWeiter(aktuell.e, vs, false);
+  }
+}
+function uebersichtAuf() {
+  if (!plan || vorbereitung || !laeuft || !aktuell || uebersichtOffen) return;
+  const folge = aktiveFolge().length ? aktiveFolge() : standardFolge();
+  if (!folge.length) return;
+  clearTimeout(uhr);   // solange die Übersicht offen ist, wechselt nichts
+  uebersichtOffen = true;
+  const namen = folge.map((x) => x.k.name).filter((v, i, a) => a.indexOf(v) === i);
+  $("#ue-titel").textContent = (namen.length > 1 ? "Kampagnen: " : "Kampagne: ") + namen.join(" · ");
+  const g = $("#ue-gitter"), n = Math.min(folge.length, 24);
+  $("#uebersicht").classList.add("an");
+  // Spaltenzahl so wählen, dass die Vorschauen möglichst groß werden
+  const [W0, H0] = D.leinwandFuer(folge[0].e.layout, plan.leinwand[0], plan.leinwand[1]);
+  const gb = g.clientWidth, gh = g.clientHeight, luecke = innerHeight * 0.024, zeile = innerHeight * 0.035;
+  let sp = 1, best = 0;
+  for (let c = 1; c <= n; c++) {
+    const r = Math.ceil(n / c), w = (gb - (c - 1) * luecke) / c, h = (gh - (r - 1) * luecke) / r - zeile;
+    const f = Math.min(w / W0, h / H0);
+    if (f > best) { best = f; sp = c; }
+  }
+  g.style.gridTemplateColumns = `repeat(${sp}, 1fr)`;
+  g.style.gridTemplateRows = `repeat(${Math.ceil(n / sp)}, 1fr)`;
+  folge.slice(0, n).forEach((x, i) => {
+    const kachel = document.createElement("div");
+    kachel.className = "kachel" + (i === idx ? " jetzt" : ""); kachel.dataset.i = i;
+    kachel.innerHTML = `<div class="bild"></div><div class="name"></div>`;
+    kachel.querySelector(".name").textContent = (i + 1) + ". " + (x.e.layout.name || "Layout") + (namen.length > 1 ? " – " + x.k.name : "");
+    g.appendChild(kachel);
+    const [W, H] = D.leinwandFuer(x.e.layout, plan.leinwand[0], plan.leinwand[1]);
+    // Vorschau wie im Editor: bei Kollagen nur das erste Foto, Videos stehen auf einem Standbild
+    const b = D.bauen(x.e.layout, W, H, medienUrl, { editor: true });
+    b.querySelectorAll("video").forEach((v) => { v.muted = true; v.preload = "metadata"; if (v.src && !v.src.includes("#")) v.src += "#t=1"; });
+    const rahmen = kachel.querySelector(".bild");
+    rahmen.appendChild(b); D.einpassen(b, rahmen, W, H);
+  });
+  clearTimeout(uebersichtUhr); uebersichtUhr = setTimeout(() => uebersichtZu(true), 30000);
+}
+function antippen(e) {
+  if (!uebersichtOffen) return;
+  const k = e.target && e.target.closest ? e.target.closest("#uebersicht .kachel") : null;
+  if (!k) return;
+  const i = +k.dataset.i;
+  uebersichtZu(false);
+  idx = i - 1; aktuell = null;   // springen: kein „Durchlauf fertig“
+  weiter();
+}
 addEventListener("pointerdown", (e) => { wischStart = { x: e.clientX, y: e.clientY, t: Date.now() }; });
 addEventListener("pointerup", (e) => {
   const s = wischStart; wischStart = null;
-  if (!s || Date.now() - s.t > 1200) return;
+  if (!s) return;
+  if (Math.hypot(e.clientX - s.x, e.clientY - s.y) < 25 && Date.now() - s.t < 800) return antippen(e);
+  if (Date.now() - s.t > 1200) return;
   let dx = e.clientX - s.x, dy = e.clientY - s.y;
   const t = $("#dreh").style.transform;   // gedrehte Darstellung: Bildschirm-Achsen in Bild-Achsen umrechnen
   if (t.includes("rotate(90deg)")) [dx, dy] = [dy, -dx];
   else if (t.includes("rotate(-90deg)")) [dx, dy] = [-dy, dx];
+  const hoehe = $("#dreh").clientHeight;
+  // eindeutig senkrecht: nach oben = Übersicht, nach unten = Übersicht schließen
+  if (Math.abs(dy) >= Math.max(80, hoehe * 0.12) && Math.abs(dy) > 2 * Math.abs(dx)) return dy < 0 ? uebersichtAuf() : uebersichtZu(true);
+  if (uebersichtOffen) return;
   if (Math.abs(dx) < Math.max(60, innerWidth * 0.06) || Math.abs(dx) < 1.5 * Math.abs(dy)) return;
   wischen(dx < 0 ? 1 : -1);
 });
