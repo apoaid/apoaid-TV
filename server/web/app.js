@@ -1172,9 +1172,23 @@ $("#kp-ende").onchange = (e) => (K.form.ende = e.target.value);
 $("#kp-ohne-ende").onchange = (e) => { K.form.ohne_ende = e.target.checked; $("#kp-ende").disabled = e.target.checked; };
 $("#kp-von").onchange = (e) => (K.form.von = e.target.value);
 $("#kp-bis").onchange = (e) => (K.form.bis = e.target.value);
+/* Name fehlt beim Speichern: Eingabefeld gleich neben der Meldung (wird ins Namensfeld oben übernommen);
+   ein Klick auf den Meldungstext springt zum Namensfeld oben. */
+function kpNameNachfragen() {
+  const oben = $("#kp-name");
+  oben.classList.add("feld-fehlt");
+  $("#kp-msg").innerHTML = `<div class="meldung fehler kp-name-frage"><a href="#" id="kp-name-sprung" title="Zum Namensfeld oben">Bitte einen Namen eingeben:</a>
+    <input id="kp-name-unten" placeholder="z. B. Grippeimpfung Herbst"></div>`;
+  const unten = $("#kp-name-unten");
+  unten.oninput = () => { oben.value = K.form.name = unten.value; oben.classList.toggle("feld-fehlt", !unten.value.trim()); };
+  unten.onkeydown = (e) => { if (e.key === "Enter") $("#kp-speichern").click(); };
+  $("#kp-name-sprung").onclick = (e) => { e.preventDefault(); oben.scrollIntoView({ behavior: "smooth", block: "center" }); oben.focus({ preventScroll: true }); };
+  unten.focus();
+}
+$("#kp-name").addEventListener("input", (e) => e.target.classList.remove("feld-fehlt"));
 $("#kp-speichern").onclick = async () => {
   const k = K.form;
-  if (!k.name.trim()) return meldung($("#kp-msg"), "Bitte einen Namen eingeben.", "fehler");
+  if (!k.name.trim()) return kpNameNachfragen();
   if (!k.eintraege.length) return meldung($("#kp-msg"), "Bitte mindestens ein Layout hinzufügen.", "fehler");
   if (!k.ohne_ende && k.ende && k.start && k.ende <= k.start) return meldung($("#kp-msg"), "Das Ende liegt vor dem Beginn.", "fehler");
   if (!k.ohne_ende && !k.ende) return meldung($("#kp-msg"), "Bitte ein Ende angeben oder „ohne Ablaufdatum“ ankreuzen.", "fehler");

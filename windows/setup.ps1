@@ -20,6 +20,8 @@ $ShaUrl     = "$ImageUrl.sha256"
 $Daten      = Join-Path $env:ProgramData "ApoAidTV"
 $Ablage     = Join-Path $Daten "sd-karte"
 $Installiert = Test-Path (Join-Path $env:ProgramFiles "ApoAidTV\app\VERSION")
+$BsOrdner    = Join-Path $env:ProgramData "ApoAidTV-Bildschirm"
+$BsInstalliert = Test-Path (Join-Path $BsOrdner "app")
 
 # ---------------------------------------------------------------- Administratorrechte
 $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
@@ -314,11 +316,104 @@ $seiteStart = {
                            else { "Dieser PC wird die Zentrale (Server): hier wird gestaltet (danach SD-Karten bespielen)" })
     $script:rbKarte = Wahl "Nur eine SD-Karte fuer einen Raspberry Pi bespielen"
     $script:rbSchaufenster = Wahl "Dieser PC steht im Schaufenster und zeigt die Kampagnen im Vollbild (statt eines Raspberry Pi)"
+    $script:rbWeg = $null
+    if ($script:Installiert -or $script:BsInstalliert) { $script:rbWeg = Wahl "ApoAid TV von diesem PC entfernen (deinstallieren)" }
     $script:rbAkt.Checked = $true
     $script:weiter = {
-        if ($script:rbKarte.Checked) { Zeige $seiteKarte }
+        if ($script:rbWeg -and $script:rbWeg.Checked) { Zeige $seiteEntfernen }
+        elseif ($script:rbKarte.Checked) { Zeige $seiteKarte }
         elseif ($script:rbSchaufenster.Checked) { Zeige $seiteBildschirm }
         else { $script:installArt = "server"; Zeige $seitePruefen }
+    }
+}
+
+# ================================================================ Seite: Deinstallieren
+function Entferne-Server($mitDaten) {
+    $ziel = Join-Path $env:ProgramFiles "ApoAidTV"
+    Stop-ScheduledTask -TaskName "ApoAid TV" -ErrorAction SilentlyContinue
+    Unregister-ScheduledTask -TaskName "ApoAid TV" -Confirm:$false -ErrorAction SilentlyContinue
+    Get-CimInstance Win32_Process -Filter "Name='pythonw.exe' OR Name='python.exe' OR Name='ApoAidTV.exe'" |
+        Where-Object { $_.ExecutablePath -like "$ziel*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    Get-NetFirewallRule -DisplayName "ApoAid TV*" -ErrorAction SilentlyContinue | Remove-NetFirewallRule -ErrorAction SilentlyContinue
+    foreach ($ort in @([Environment]::GetFolderPath("CommonDesktopDirectory"), (Join-Path $env:ProgramData "Microsoft\Windows\Start Menu\Programs"))) {
+        foreach ($n in @("ApoAid TV.url", "ApoAid TV - SD-Karte bespielen.lnk")) { Remove-Item (Join-Path $ort $n) -ErrorAction SilentlyContinue }
+    }
+    Start-Sleep -Seconds 2
+    Remove-Item $ziel -Recurse -Force -ErrorAction SilentlyContinue
+    if ($mitDaten) { Remove-Item $Daten -Recurse -Force -ErrorAction SilentlyContinue }
+    else { Remove-Item $Ablage -Recurse -Force -ErrorAction SilentlyContinue }   # nur das zwischengespeicherte Karten-Image
+    return -not (Test-Path (Join-Path $ziel "app"))
+}
+function Entferne-Bildschirm($mitDaten) {
+    Stop-ScheduledTask -TaskName "ApoAid TV Bildschirm" -ErrorAction SilentlyContinue
+    Unregister-ScheduledTask -TaskName "ApoAid TV Bildschirm" -Confirm:$false -ErrorAction SilentlyContinue
+    Get-CimInstance Win32_Process -Filter "Name='pythonw.exe' OR Name='python.exe'" |
+        Where-Object { $_.ExecutablePath -like "$BsOrdner*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    Get-CimInstance Win32_Process -Filter "Name='msedge.exe' OR Name='chrome.exe'" |
+        Where-Object { $_.CommandLine -like "*ApoAidTV-Bildschirm*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    Get-NetFirewallRule -DisplayName "ApoAidTV-Bildschirm*" -ErrorAction SilentlyContinue | Remove-NetFirewallRule -ErrorAction SilentlyContinue
+    foreach ($ort in @([Environment]::GetFolderPath("CommonDesktopDirectory"), (Join-Path $env:ProgramData "Microsoft\Windows\Start Menu\Programs"))) {
+        Remove-Item (Join-Path $ort "ApoAid TV Bildschirm an-aus.lnk") -ErrorAction SilentlyContinue
+    }
+    $wl = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon"
+    Set-ItemProperty $wl -Name AutoAdminLogon -Value "0" -ErrorAction SilentlyContinue
+    Remove-ItemProperty $wl -Name DefaultPassword -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 2
+    if ($mitDaten) { Remove-Item $BsOrdner -Recurse -Force -ErrorAction SilentlyContinue }
+    else { foreach ($t in @("app", "python")) { Remove-Item (Join-Path $BsOrdner $t) -Recurse -Force -ErrorAction SilentlyContinue } }
+    return -not (Test-Path (Join-Path $BsOrdner "app"))
+}
+$seiteEntfernen = {
+    Leeren "ApoAid TV entfernen" "Deinstallieren"
+    Text "Was soll von diesem PC entfernt werden?" -Fett -abstand 6 | Out-Null
+    $script:cbServer = $null; $script:cbBs = $null
+    function Haken($text, $x = 40) {
+        $c = New-Object Windows.Forms.CheckBox
+        $c.Text = $text; $c.Location = New-Object Drawing.Point($x, $script:y); $c.AutoSize = $true
+        $c.MaximumSize = New-Object Drawing.Size((780 - $x), 0)
+        $inhalt.Controls.Add($c); $script:y += $c.PreferredSize.Height + 8
+        return $c
+    }
+    if ($script:Installiert) { $script:cbServer = Haken "Die Zentrale (Server) mit Programm, Autostart, Firewall-Regel und Desktop-Verknuepfungen"; $script:cbServer.Checked = $true }
+    if ($script:BsInstalliert) { $script:cbBs = Haken "Das Bildschirm-Programm (Schaufenster-PC). Die automatische Anmeldung wird wieder ausgeschaltet."; $script:cbBs.Checked = $true }
+    $script:y += 6
+    $script:cbDaten = Haken "Auch alle Daten loeschen (Medien, Layouts, Kampagnen, Einstellungen, Passwort)" 40
+    $script:cbDaten.ForeColor = $rot
+    Text ("Ohne diesen Haken bleiben die Daten in " + $Daten + " liegen. Bei einer spaeteren Neuinstallation ist dann alles wieder da. " +
+          "Backups am eingestellten Backup-Ziel (USB-Stick, Netzwerk, WebDAV) werden nie geloescht.") -farbe ([Drawing.Color]::DimGray) -x 62 | Out-Null
+    Kasten ("Die Bildschirme (Raspberry Pi) spielen weiter, was sie zuletzt bekommen haben, " +
+            "erhalten aber nichts Neues mehr, bis wieder eine Zentrale laeuft.") $gelb | Out-Null
+    $knopfWeiter.Text = "Entfernen"
+    $script:weiter = {
+        $s = $script:cbServer -and $script:cbServer.Checked; $b = $script:cbBs -and $script:cbBs.Checked
+        if (-not ($s -or $b)) { [void][Windows.Forms.MessageBox]::Show("Bitte ankreuzen, was entfernt werden soll.", "ApoAid TV"); return }
+        $frage = "ApoAid TV jetzt von diesem PC entfernen?"
+        if ($script:cbDaten.Checked) { $frage += "`n`nACHTUNG: Alle Medien, Layouts und Kampagnen werden endgueltig geloescht." }
+        if ([Windows.Forms.MessageBox]::Show($frage, "ApoAid TV", "YesNo", "Warning", "Button2") -ne "Yes") { return }
+        $form.Cursor = "WaitCursor"; $knopfWeiter.Enabled = $false; $knopfZurueck.Enabled = $false; $form.Refresh()
+        $ok = $true
+        try {
+            if ($s) { $ok = (@(Entferne-Server $script:cbDaten.Checked)[-1] -eq $true) -and $ok; $script:Installiert = -not $ok }
+            if ($b) { $r = (@(Entferne-Bildschirm $script:cbDaten.Checked)[-1] -eq $true); $ok = $r -and $ok; $script:BsInstalliert = -not $r }
+        } catch { $ok = $false }
+        $form.Cursor = "Default"
+        $script:entferntOk = $ok
+        Zeige $seiteEntfernt -OhneVerlauf
+    }
+}
+$seiteEntfernt = {
+    Leeren $(if ($script:entferntOk) { "ApoAid TV wurde entfernt" } else { "Nicht alles liess sich entfernen" }) "Deinstallieren"
+    $knopfZurueck.Visible = $false; $knopfWeiter.Visible = $false
+    $knopfAbbruch.Text = "Schliessen"
+    if ($script:entferntOk) {
+        Kasten "Fertig. ApoAid TV startet auf diesem PC nicht mehr." $gruen | Out-Null
+        if (-not $script:cbDaten.Checked) { Text ("Die Daten liegen weiterhin in " + $Daten + " und koennen bei Bedarf von Hand geloescht werden.") | Out-Null }
+    } else {
+        Kasten ("Einige Dateien waren noch in Benutzung. Bitte den PC neu starten und dieses Programm danach noch einmal ausfuehren " +
+                "(Punkt " + [char]0x201E + "ApoAid TV von diesem PC entfernen" + [char]0x201C + ").") $hellrot | Out-Null
+    }
+    if ($script:cbBs -and $script:cbBs.Checked) {
+        Text "Bildschirmschoner und Energiesparen bitte bei Bedarf in den Windows-Einstellungen wieder einschalten." -farbe ([Drawing.Color]::DimGray) | Out-Null
     }
 }
 

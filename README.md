@@ -78,6 +78,10 @@ Ein Fenster führt Schritt für Schritt durch alles:
    kommen als `apoaidtv.txt` dazu.
 5. Karte in den Pi, Pi an den Fernseher, Strom an. Nach 3–5 Minuten erscheint er in der Übersicht.
 
+**Deinstallieren:** Setup.exe noch einmal starten und **„ApoAid TV von diesem PC entfernen“** wählen. Das geht für
+die Zentrale und für einen Schaufenster-PC. Die Daten (Medien, Layouts, Kampagnen) bleiben liegen, außer man setzt den
+Haken „Auch alle Daten löschen“. Backups am Backup-Ziel werden nie gelöscht.
+
 Weitere Karten später: Desktop-Verknüpfung **„ApoAid TV – SD-Karte bespielen“**.
 
 Das Setup holt sich bei jedem Start die neueste Fassung von GitHub. Das Karten-Image muss nur selten neu gebaut werden
@@ -244,6 +248,13 @@ braucht einmal `sudo ./client/install.sh`.
 Systemeinstellungen (z. B. der Grafikspeicher des Pi 3) ändert das Update nicht; dafür `install.sh`.
 Hinweis: Der Pi vertraut dem Server, den er im Apothekennetz findet. Wer dort einen falschen Server aufstellt,
 könnte den Bildschirmen auch ein falsches Programm schicken – das Apothekennetz sollte also kein offenes Gäste-WLAN sein.
+
+## Touchscreen
+
+Hat der Bildschirm einen Touchscreen, kann man durch die Layouts der laufenden Kampagne wischen:
+**nach links** zum nächsten, **nach rechts** zum vorigen. Unten zeigen kurz Punkte, an welcher Stelle man ist.
+Danach läuft die Kampagne mit der normalen Anzeigedauer weiter. Bei hochkant gedrehten Fernsehern gilt die
+Richtung so, wie man auf das Bild schaut. Das klappt am Raspberry Pi und am Schaufenster-PC.
 
 ## Die Reiter
 

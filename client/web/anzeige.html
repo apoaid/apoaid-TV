@@ -8,6 +8,13 @@
   :root { --rot: #c8102e; --hg: #f2efea; --gruen: #12A150; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #000; cursor: none;
                font-family: system-ui, "Segoe UI", Roboto, "Liberation Sans", "DejaVu Sans", sans-serif; }
+  html, body { touch-action: none; overscroll-behavior: none; user-select: none; -webkit-user-select: none; }
+  /* Wischen am Touchscreen: kurz anzeigen, an welcher Stelle der Kampagne man ist */
+  #wisch { position: absolute; left: 50%; bottom: 4vh; transform: translateX(-50%); display: flex; gap: 1.2vh; z-index: 50;
+           background: rgba(0,0,0,.45); padding: 1.2vh 1.8vh; border-radius: 3vh; opacity: 0; transition: opacity .4s; pointer-events: none; }
+  #wisch.an { opacity: 1; }
+  #wisch i { width: 1.6vh; height: 1.6vh; border-radius: 50%; background: rgba(255,255,255,.45); }
+  #wisch i.jetzt { background: #fff; }
   #dreh { position: absolute; left: 0; top: 0; width: 100vw; height: 100vh; overflow: hidden; transform-origin: 0 0; }
   .ebene { position: absolute; inset: 0; opacity: 0; transition: opacity .6s ease; overflow: hidden; }
   .ebene.an { opacity: 1; }
@@ -86,6 +93,7 @@
 
   <div id="overlay"></div>
   <div id="punkt"></div>
+  <div id="wisch"></div>
 </div>
 <div id="version"></div>
 
@@ -263,6 +271,33 @@ function weiter() {
   });
 }
 let stapel = 1;
+
+/* Touchscreen: nach links wischen = nächstes Layout, nach rechts wischen = voriges.
+   Danach läuft alles mit der normalen Anzeigedauer weiter. Hängt der Fernseher hochkant und wird
+   gedreht, gilt die Richtung so, wie man auf das Bild schaut. */
+let wischStart = null, wischUhr = null;
+function wischen(richtung) {
+  if (!plan || vorbereitung || !laeuft || !aktuell) return;
+  const folge = aktiveFolge().length ? aktiveFolge() : standardFolge();
+  if (folge.length < 2) return;
+  if (richtung < 0) { idx = (idx - 2 + 2 * folge.length) % folge.length; aktuell = null; }   // zurück: kein „Durchlauf fertig“
+  weiter();
+  const w = $("#wisch"), jetztIdx = idx;
+  w.innerHTML = folge.length <= 30 ? folge.map((_, i) => `<i class="${i === jetztIdx ? "jetzt" : ""}"></i>`).join("") : "";
+  w.classList.add("an"); clearTimeout(wischUhr); wischUhr = setTimeout(() => w.classList.remove("an"), 2000);
+}
+addEventListener("pointerdown", (e) => { wischStart = { x: e.clientX, y: e.clientY, t: Date.now() }; });
+addEventListener("pointerup", (e) => {
+  const s = wischStart; wischStart = null;
+  if (!s || Date.now() - s.t > 1200) return;
+  let dx = e.clientX - s.x, dy = e.clientY - s.y;
+  const t = $("#dreh").style.transform;   // gedrehte Darstellung: Bildschirm-Achsen in Bild-Achsen umrechnen
+  if (t.includes("rotate(90deg)")) [dx, dy] = [dy, -dx];
+  else if (t.includes("rotate(-90deg)")) [dx, dy] = [-dy, dx];
+  if (Math.abs(dx) < Math.max(60, innerWidth * 0.06) || Math.abs(dx) < 1.5 * Math.abs(dy)) return;
+  wischen(dx < 0 ? 1 : -1);
+});
+addEventListener("pointercancel", () => { wischStart = null; });
 function planeWeiter(e, videos, einzig) {
   clearTimeout(uhr);
   if (e.video_ende && videos.length && !e.layout.kollage) {
