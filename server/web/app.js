@@ -762,8 +762,17 @@ $("#flaeche").addEventListener("drop", (e) => {
   mediumEinfuegen(mid, (e.clientX - r.left) / r.width * 100, (e.clientY - r.top) / r.height * 100);
 });
 function mediumEinfuegen(mid, mx, my, seite) {
-  const m = A.medien[mid], [W, H] = layLeinwand(L.lay);
-  const [mb_, mh_] = m.typ === "pdf" && m.masse ? m.masse[0] : [m.breite, m.hoehe];
+  const m = A.medien[mid];
+  const [mb_, mh_] = m.typ === "pdf" && m.masse ? (m.masse[(seite || 1) - 1] || m.masse[0]) : [m.breite, m.hoehe];
+  // erstes Bild/Video/PDF auf einem leeren Layout: Hoch- oder Querformat gleich passend zum Medium wählen
+  if (mb_ && mh_ && !L.lay.elemente.some((x) => x.typ !== "text") && Math.abs(mb_ / mh_ - 1) > 0.08) {
+    const fmt = mh_ > mb_ ? "hoch" : "quer";
+    if ((L.lay.format || A.einstellungen.ausrichtung) !== fmt) {
+      L.lay.format = fmt;
+      meldung($("#lay-auto"), `Das Layout ist jetzt im ${fmt === "hoch" ? "Hochformat" : "Querformat"}, weil ${m.typ === "video" ? "das Video" : m.typ === "pdf" ? "die PDF-Seite" : "das Bild"} ${fmt === "hoch" ? "hochkant" : "quer"} ist. Mit „${fmt === "hoch" ? "▭ Quer" : "▯ Hoch"}“ oben lässt es sich zurückstellen.`, "info");
+    }
+  }
+  const [W, H] = layLeinwand(L.lay);
   // Größe: so, dass das Medium knapp die halbe Fläche einnimmt, Seitenverhältnis wie im Original
   let bPx = W * 0.5, hPx = bPx * mh_ / mb_;
   if (hPx > H * 0.6) { hPx = H * 0.6; bPx = hPx * mb_ / mh_; }

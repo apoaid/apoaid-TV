@@ -6,7 +6,7 @@ class FF:
         open(os.path.join(self.profil, "user.js"), "w").write(f'user_pref("marionette.port", {port});\n')
         self.p = subprocess.Popen(["firefox-esr", "--headless", "--marionette", "--no-remote", "-profile", self.profil,
                                    f"--width={breite}", f"--height={hoehe}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        for _ in range(80):
+        for _ in range(240):
             try:
                 self.s = socket.create_connection(("127.0.0.1", port)); break
             except OSError: time.sleep(0.5)
