@@ -362,6 +362,7 @@ class Agent:
         self.servername = ""
         self.overlay = None
         self.letzte_videofehler = None
+        self.anzeige_fehler = set()      # Fehler der Abspielseite, die schon ans Server-Protokoll gingen
         self._videozeit = {}
         self.neu_laden = 0
         self.abgleich_erzwingen = False
@@ -603,6 +604,16 @@ def bauen(ag):
         def do_POST(self):
             pfad = urllib.parse.urlsplit(self.path).path
             d = self.body()
+            if pfad == "/api/anzeige/fehler" and self.lokal():
+                art, text = str(d.get("art") or "")[:20], str(d.get("text") or "")[:600]
+                if art in ("start", "zustand"):
+                    log.info("Abspielseite: %s", text)
+                else:
+                    log.warning("Abspielseite (%s): %s", art, text)
+                    if text not in ag.anzeige_fehler and len(ag.anzeige_fehler) < 20:   # ans Server-Protokoll, je Fehler einmal
+                        ag.anzeige_fehler.add(text)
+                        ag.abgleich.meldungen.append("Abspielseite: " + text[:300])
+                return self.antwort({"ok": True})
             if pfad == "/api/anzeige/spielt" and self.lokal():
                 ag.spielt = d.get("spielt")
                 ag.bildschirm = d.get("bildschirm")
@@ -682,7 +693,8 @@ class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
 
 
 def main():
-    logging.basicConfig(level=logging.INFO, format="%(name)s: %(message)s", stream=sys.stdout)
+    # Pi: journald setzt die Uhrzeit selbst; unter Windows landet die Ausgabe in bildschirm.log
+    logging.basicConfig(level=logging.INFO, format=("%(asctime)s " if os.name == "nt" else "") + "%(name)s: %(message)s", stream=sys.stdout)
     ag = Agent()
     srv = Server(("", PORT), bauen(ag))
     log.info("ApoAid TV Bildschirm %s, Kennung %s, Port %d", ag.version, ag.id, PORT)

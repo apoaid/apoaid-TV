@@ -10,7 +10,7 @@ Get-CimInstance Win32_Process -Filter "Name='msedge.exe' OR Name='chrome.exe'" |
     Where-Object { $_.CommandLine -like "*ApoAidTV-Bildschirm*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 Get-NetFirewallRule -DisplayName "ApoAidTV-Bildschirm*" -ErrorAction SilentlyContinue | Remove-NetFirewallRule
 foreach ($ort in @([Environment]::GetFolderPath("CommonDesktopDirectory"), (Join-Path $env:ProgramData "Microsoft\Windows\Start Menu\Programs"))) {
-    Remove-Item (Join-Path $ort "ApoAid TV Bildschirm an-aus.lnk") -ErrorAction SilentlyContinue
+    foreach ($n in @("ApoAid TV Bildschirm an-aus.lnk", "ApoAid TV Diagnose.lnk")) { Remove-Item (Join-Path $ort $n) -ErrorAction SilentlyContinue }
 }
 $wl = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon"
 Set-ItemProperty $wl -Name AutoAdminLogon -Value "0" -ErrorAction SilentlyContinue

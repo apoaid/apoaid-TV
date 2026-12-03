@@ -249,6 +249,18 @@ Systemeinstellungen (z. B. der Grafikspeicher des Pi 3) ändert das Update nicht
 Hinweis: Der Pi vertraut dem Server, den er im Apothekennetz findet. Wer dort einen falschen Server aufstellt,
 könnte den Bildschirmen auch ein falsches Programm schicken – das Apothekennetz sollte also kein offenes Gäste-WLAN sein.
 
+## Wenn etwas nicht klappt: Diagnose
+
+Auf dem Desktop jedes Windows-PCs mit ApoAid TV (Server oder Schaufenster-PC) liegt **„ApoAid TV Diagnose“**.
+Ein Doppelklick sammelt die Protokolle, Angaben zu Windows, Grafikkarte und Browser sowie ein Bildschirmfoto in eine
+Zip-Datei auf dem Desktop (`ApoAidTV-Diagnose-JJJJMMTT-HHMM.zip`). Passwörter sind darin unkenntlich gemacht.
+Fehler der Abspielseite erscheinen außerdem im Server unter **Übersicht → Protokoll**.
+
+Die Protokolle liegen hier:
+- Schaufenster-PC: `C:\ProgramData\ApoAidTV-Bildschirm\daten\` (`waechter.log`, `bildschirm.log`, `edge.log`)
+- Server: `C:\ProgramData\ApoAidTV\` (`server.log`, `protokoll.jsonl`, `aktualisierung.log`)
+- Raspberry Pi: `journalctl -u apoaidtv-agent -u apoaidtv-kiosk`
+
 ## Touchscreen
 
 Hat der Bildschirm einen Touchscreen, kann man durch die Layouts der laufenden Kampagne wischen:

@@ -336,7 +336,7 @@ function Entferne-Server($mitDaten) {
         Where-Object { $_.ExecutablePath -like "$ziel*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
     Get-NetFirewallRule -DisplayName "ApoAid TV*" -ErrorAction SilentlyContinue | Remove-NetFirewallRule -ErrorAction SilentlyContinue
     foreach ($ort in @([Environment]::GetFolderPath("CommonDesktopDirectory"), (Join-Path $env:ProgramData "Microsoft\Windows\Start Menu\Programs"))) {
-        foreach ($n in @("ApoAid TV.url", "ApoAid TV - SD-Karte bespielen.lnk")) { Remove-Item (Join-Path $ort $n) -ErrorAction SilentlyContinue }
+        foreach ($n in @("ApoAid TV.url", "ApoAid TV - SD-Karte bespielen.lnk", "ApoAid TV Diagnose.lnk")) { Remove-Item (Join-Path $ort $n) -ErrorAction SilentlyContinue }
     }
     Start-Sleep -Seconds 2
     Remove-Item $ziel -Recurse -Force -ErrorAction SilentlyContinue
@@ -353,8 +353,9 @@ function Entferne-Bildschirm($mitDaten) {
         Where-Object { $_.CommandLine -like "*ApoAidTV-Bildschirm*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
     Get-NetFirewallRule -DisplayName "ApoAidTV-Bildschirm*" -ErrorAction SilentlyContinue | Remove-NetFirewallRule -ErrorAction SilentlyContinue
     foreach ($ort in @([Environment]::GetFolderPath("CommonDesktopDirectory"), (Join-Path $env:ProgramData "Microsoft\Windows\Start Menu\Programs"))) {
-        Remove-Item (Join-Path $ort "ApoAid TV Bildschirm an-aus.lnk") -ErrorAction SilentlyContinue
+        foreach ($n in @("ApoAid TV Bildschirm an-aus.lnk", "ApoAid TV Diagnose.lnk")) { Remove-Item (Join-Path $ort $n) -ErrorAction SilentlyContinue }
     }
+    Remove-Item (Join-Path ([Environment]::GetFolderPath("Desktop")) "ApoAid TV Diagnose.lnk") -ErrorAction SilentlyContinue
     $wl = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon"
     Set-ItemProperty $wl -Name AutoAdminLogon -Value "0" -ErrorAction SilentlyContinue
     Remove-ItemProperty $wl -Name DefaultPassword -ErrorAction SilentlyContinue

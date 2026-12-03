@@ -139,7 +139,9 @@ class Waechter:
                 f"--user-data-dir={profil}", "--no-first-run", "--no-default-browser-check", "--noerrdialogs",
                 "--disable-session-crashed-bubble", "--disable-features=Translate,TranslateUI,msEdgeSidebarV2",
                 "--autoplay-policy=no-user-gesture-required", "--overscroll-history-navigation=0", "--disable-pinch",
-                "--lang=de", "--disk-cache-size=1", "--disable-infobars", "--hide-crash-restore-bubble"]
+                "--lang=de", "--disk-cache-size=1", "--disable-infobars", "--hide-crash-restore-bubble",
+                # eigenes Protokoll des Browsers (Grafik-/Seitenfehler, Konsole) für die Diagnose
+                "--enable-logging", "--v=0", f"--log-file={os.path.join(config.STATE, 'edge.log')}"]
         self.edge = subprocess.Popen(args, creationflags=OHNE_FENSTER)
         self.edge_zu_seit = None
         log.info("Vollbild gestartet (%s)", os.path.basename(exe))
@@ -229,6 +231,30 @@ class Waechter:
                     self.edge_starten()
 
 
+def verknuepfung_diagnose():
+    """Desktop-Verknüpfung "ApoAid TV Diagnose" anlegen, falls sie fehlt (auch bei älteren Installationen)."""
+    skript = os.path.join(BASIS, "client", "diagnose.ps1")
+    if not os.path.exists(skript):
+        return
+    ziele = [os.path.join(os.environ.get("PUBLIC", r"C:\Users\Public"), "Desktop"), os.path.join(os.path.expanduser("~"), "Desktop")]
+    if any(os.path.exists(os.path.join(z, "ApoAid TV Diagnose.lnk")) for z in ziele):
+        return
+    ps = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), r"System32\WindowsPowerShell\v1.0\powershell.exe")
+    befehl = ("$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{lnk}');$s.TargetPath='{ps}';"
+              "$s.Arguments='-NoProfile -ExecutionPolicy Bypass -File \"{skript}\"';$s.IconLocation='{ico}';"
+              "$s.Description='Protokolle von ApoAid TV einsammeln (Zip-Datei auf dem Desktop)';$s.Save()")
+    for z in ziele:
+        try:
+            subprocess.run([ps, "-NoProfile", "-NonInteractive", "-Command", befehl.format(
+                lnk=os.path.join(z, "ApoAid TV Diagnose.lnk"), ps=ps, skript=skript,
+                ico=os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), r"System32\imageres.dll") + ",76")],
+                creationflags=OHNE_FENSTER, timeout=30, check=True)
+            log.info("Verknüpfung „ApoAid TV Diagnose“ angelegt: %s", z)
+            return
+        except Exception:
+            continue
+
+
 def umschalten():
     """Desktop-Verknüpfung "ApoAid TV Bildschirm an/aus"."""
     os.makedirs(config.STATE, exist_ok=True)
@@ -259,6 +285,10 @@ def main():
         time.sleep(1)
     else:
         return
+    try:
+        verknuepfung_diagnose()
+    except Exception as e:
+        log.warning("Diagnose-Verknüpfung: %s", e)
     try:
         Waechter().run()
     except Exception as e:

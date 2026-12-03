@@ -167,6 +167,15 @@ foreach ($ort in @([Environment]::GetFolderPath("CommonDesktopDirectory"), (Join
     $lnk.Description = "ApoAid TV: Vollbild-Anzeige pausieren bzw. fortsetzen"
     $lnk.IconLocation = "$env:SystemRoot\System32\imageres.dll,186"
     $lnk.Save()
+    # Diagnose: Protokolle einsammeln (Zip auf dem Desktop)
+    try {
+        $dg = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $ort "ApoAid TV Diagnose.lnk"))
+        $dg.TargetPath = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
+        $dg.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$app\client\diagnose.ps1`""
+        $dg.Description = "Protokolle von ApoAid TV einsammeln (Zip-Datei auf dem Desktop)"
+        $dg.IconLocation = "$env:SystemRoot\System32\imageres.dll,76"
+        $dg.Save()
+    } catch {}
 }
 Copy-Item (Join-Path $quelle "windows\bildschirm-deinstallieren.ps1") $Ziel -Force -ErrorAction SilentlyContinue
 

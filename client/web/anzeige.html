@@ -3,6 +3,32 @@
 <head>
 <meta charset="utf-8">
 <meta name="google" content="notranslate">
+<script>
+/* Fehler der Abspielseite ins Protokoll des Bildschirms schreiben (bildschirm.log, Diagnose).
+   Steht ganz oben, damit auch Fehler beim Laden der übrigen Skripte ankommen. */
+(function () {
+  var gesendet = {}, anzahl = 0;
+  function senden(art, text) {
+    text = String(text).slice(0, 600);
+    if (gesendet[text] || anzahl > 50) return;
+    gesendet[text] = 1; anzahl++;
+    try {
+      var x = new XMLHttpRequest();
+      x.open("POST", "/api/anzeige/fehler"); x.setRequestHeader("Content-Type", "application/json");
+      x.send(JSON.stringify({ art: art, text: text }));
+    } catch (e) { /* nichts zu tun */ }
+  }
+  window.__melde = senden;
+  window.addEventListener("error", function (e) {
+    if (e.target && e.target !== window && (e.target.src || e.target.href)) return senden("laden", "Datei lädt nicht: " + (e.target.src || e.target.href));
+    senden("fehler", (e.message || "Fehler") + " @ " + (e.filename || "").split("/").pop() + ":" + e.lineno + ":" + e.colno);
+  }, true);
+  window.addEventListener("unhandledrejection", function (e) { var r = e.reason; senden("fehler", "Promise: " + (r && (r.message || r.stack) ? (r.message || "") + " " + (r.stack || "") : r)); });
+  var ce = console.error;
+  console.error = function () { senden("konsole", Array.prototype.join.call(arguments, " ")); return ce.apply(console, arguments); };
+  senden("start", "Abspielseite geladen · " + navigator.userAgent + " · Fenster " + innerWidth + "×" + innerHeight + " · Pixel " + devicePixelRatio);
+})();
+</script>
 <title>ApoAid TV</title>
 <style>
   :root { --rot: #c8102e; --hg: #f2efea; --gruen: #12A150; }
@@ -413,6 +439,15 @@ setInterval(() => {
   $("#datum").textContent = t.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
 }, 1000);
 window.__spieler = () => ({ laeuft, plan });   // für automatische Tests
+// Zustandsbericht fürs Protokoll: 20 s nach dem Start und danach jede Stunde (was ist zu sehen?)
+function zustandsBericht() {
+  const sichtbar = ["einrichtung", "suche", "leer"].filter((s) => $("#" + s).classList.contains("an"));
+  const an = document.querySelector(".ebene.an");
+  window.__melde("zustand", `Zeigt: ${sichtbar.join(",") || (an ? "Kampagne" : "nichts")} · läuft: ${laeuft ? laeuft.kampagne + " / " + laeuft.layout : "–"}` +
+    ` · Plan: ${plan ? plan.stand + ", " + (plan.kampagnen || []).length + " Kampagnen, " + Object.keys(plan.medien || {}).length + " Medien" : "keiner"}` +
+    ` · Server verbunden: ${zustand ? !!zustand.verbunden : "?"} · Fenster ${innerWidth}×${innerHeight} · ${new Date().toLocaleTimeString("de-DE")}`);
+}
+setTimeout(zustandsBericht, 20000); setInterval(zustandsBericht, 3600000);
 setInterval(zustandHolen, 2000);
 zustandHolen().then(() => { if (!plan) hinweisSeiten(); meldeSpielt(null); });
 </script>
