@@ -200,19 +200,81 @@ let kalMonat = new Date(); kalMonat.setDate(1);
 function gruppenOptionen(gew) {
   return `<option value="">– keine Gruppe –</option>` + Object.values(A.gruppen).map((g) => `<option value="${g.id}" ${g.id === gew ? "selected" : ""}>${esc(g.name)}</option>`).join("");
 }
+/* Bildschirme in der vom Nutzer gewählten Reihenfolge; neue (noch ohne Platz) kommen ans Ende */
+function klientenSortiert() {
+  const platz = (k) => (k.position === undefined ? Infinity : k.position);
+  return Object.values(A.klienten).sort((a, b) => (platz(a) === platz(b) ? (a.angelegt || 0) - (b.angelegt || 0) : platz(a) - platz(b)));
+}
+/* Karten am Griff umsortieren (Maus, Finger, Pfeiltasten). Verschoben wird nur per CSS "order":
+   würde die Karte im Dokument umgehängt, bräche das Ziehen mit dem Finger ab. */
+let bsZieht = null;
+const bsKarten = () => $$("#bildschirme .bs").sort((a, b) => a.style.order - b.style.order);
+function bsVerschieben(el, nach) {
+  const reihe = bsKarten().filter((x) => x !== el);
+  reihe.splice(nach, 0, el);
+  reihe.forEach((x, i) => (x.style.order = i));
+}
+async function bsReihenfolgeSpeichern() {
+  const ids = bsKarten().map((x) => x.dataset.k);
+  ids.forEach((id, i) => { if (A.klienten[id]) A.klienten[id].position = i; });
+  try { await api("/api/klient/reihenfolge", { ids }); } catch (e) { alert("Die Reihenfolge wurde nicht gespeichert: " + e.message); }
+  laden().catch(() => {});
+}
+function bsGriff(el) {
+  const griff = $(".griff", el);
+  griff.onpointerdown = (e) => {
+    if (e.button || bsZieht) return;
+    e.preventDefault(); griff.focus({ preventScroll: true });
+    const vorher = bsKarten();
+    bsZieht = el; el.classList.add("gezogen"); document.body.classList.add("sortiert");
+    const bewegen = (ev) => {
+      if (ev.pointerId !== e.pointerId) return;
+      // am Rand des Fensters mitrollen (viele Bildschirme)
+      if (ev.clientY < 130) scrollBy(0, -14); else if (ev.clientY > innerHeight - 50) scrollBy(0, 14);
+      const ziel = (document.elementFromPoint(ev.clientX, ev.clientY) || document.body).closest("#bildschirme .bs");
+      if (!ziel || ziel === el) return;
+      const reihe = bsKarten(), von = reihe.indexOf(el), nach = reihe.indexOf(ziel);
+      // erst ab der Mitte der anderen Karte tauschen, sonst springen ungleich große Karten hin und her
+      const r = ziel.getBoundingClientRect(), m = el.getBoundingClientRect();
+      const nebeneinander = r.left >= m.right - 1 || r.right <= m.left + 1;
+      const hinter = nebeneinander ? ev.clientX > r.left + r.width / 2 : ev.clientY > r.top + r.height / 2;
+      if (nach > von ? hinter : !hinter) bsVerschieben(el, nach);
+    };
+    const ende = (ev) => {
+      if (ev.type === "keydown" ? ev.key !== "Escape" : ev.pointerId !== e.pointerId) return;
+      window.removeEventListener("pointermove", bewegen);
+      ["pointerup", "pointercancel", "keydown"].forEach((t) => window.removeEventListener(t, ende));
+      el.classList.remove("gezogen"); document.body.classList.remove("sortiert");
+      if (ev.type !== "pointerup") vorher.forEach((x, i) => (x.style.order = i));   // abgebrochen
+      const anders = bsKarten().some((x, i) => x !== vorher[i]);
+      bsZieht = null;
+      if (anders) bsReihenfolgeSpeichern();
+    };
+    window.addEventListener("pointermove", bewegen);
+    ["pointerup", "pointercancel", "keydown"].forEach((t) => window.addEventListener(t, ende));
+  };
+  griff.onkeydown = (e) => {
+    const d = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
+    if (!d || bsZieht) return;
+    e.preventDefault();
+    const reihe = bsKarten(), nach = reihe.indexOf(el) + d;
+    if (nach < 0 || nach >= reihe.length) return;
+    bsVerschieben(el, nach); bsReihenfolgeSpeichern();
+  };
+}
 function uebersicht(neu) {
   const box = $("#bildschirme");
-  const kl = Object.values(A.klienten).sort((a, b) => (a.angelegt || 0) - (b.angelegt || 0));
+  const kl = klientenSortiert();
   $("#bs-leer").hidden = kl.length > 0;
   $("#bs-zahl").textContent = kl.length ? kl.filter((k) => k.online).length + " verbunden" : "";
   // nur Werte erneuern, solange jemand tippt (sonst springt der Fokus)
   const aktiv = document.activeElement;
-  kl.forEach((k) => {
+  kl.forEach((k, platz) => {
     let el = box.querySelector(`[data-k="${k.id}"]`);
     if (!el) {
       el = document.createElement("div");
       el.className = "bs"; el.dataset.k = k.id;
-      el.innerHTML = `<div class="titel"><input type="color" class="farbe" title="Farbe im Kalender" style="width:32px;height:28px">
+      el.innerHTML = `<div class="titel"><button class="griff" title="Ziehen, um die Reihenfolge zu ändern (oder Pfeiltasten)" aria-label="Reihenfolge ändern">⠿</button><input type="color" class="farbe" title="Farbe im Kalender" style="width:32px;height:28px">
           <input class="name"><span class="zustand"></span></div>
         <dl></dl>
         <div class="knoepfe"><select class="gruppe" style="width:auto"></select>
@@ -227,7 +289,7 @@ function uebersicht(neu) {
           <button class="zweit klein" data-b="neustart">Neu starten</button>
           <button class="gefahr klein" data-b="entfernen">Entfernen</button>
         </div>`;
-      box.appendChild(el);
+      box.appendChild(el); bsGriff(el);
       const speichern = (feld, wert) => api("/api/klient/speichern", { id: k.id, [feld]: wert }).then(laden);
       $(".name", el).onchange = (e) => speichern("name", e.target.value);
       $(".farbe", el).onchange = (e) => speichern("farbe", e.target.value);
@@ -248,6 +310,7 @@ function uebersicht(neu) {
         if (was === "foto") fotoZeigen(k.id, Date.now() / 1000);
       }));
     }
+    if (!bsZieht) el.style.order = platz;
     el.style.borderLeftColor = k.farbe;
     const fa = $(".farbe", el); if (aktiv !== fa) fa.value = k.farbe || "#888888";
     const na = $(".name", el); if (aktiv !== na) na.value = k.name;
@@ -343,7 +406,7 @@ function kalender() {
   }
   $("#kalender").innerHTML = html;
   $$("#kalender .balken").forEach((b) => (b.onclick = () => { K.offen = b.dataset.kp; K.form = null; waehle("kampagne"); }));
-  $("#kal-legende").innerHTML = Object.values(A.klienten).map((k) => `<span><span class="punkt" style="background:${k.farbe}"></span>${esc(k.name)}</span>`).join("") || '<span class="hinweis">Farben erscheinen, sobald Bildschirme verbunden sind.</span>';
+  $("#kal-legende").innerHTML = klientenSortiert().map((k) => `<span><span class="punkt" style="background:${k.farbe}"></span>${esc(k.name)}</span>`).join("") || '<span class="hinweis">Farben erscheinen, sobald Bildschirme verbunden sind.</span>';
 }
 $("#kal-zurueck").onclick = () => { kalMonat.setMonth(kalMonat.getMonth() - 1); kalender(); };
 $("#kal-vor").onclick = () => { kalMonat.setMonth(kalMonat.getMonth() + 1); kalender(); };
@@ -352,7 +415,7 @@ $("#kal-heute").onclick = () => { kalMonat = new Date(); kalMonat.setDate(1); ka
 let protLetzt = 0;
 async function protokoll(neu) {
   const f = $("#prot-filter");
-  const opts = `<option value="">alle Einträge</option>` + Object.values(A.klienten).map((k) => `<option value="${k.id}">${esc(k.name)}</option>`).join("");
+  const opts = `<option value="">alle Einträge</option>` + klientenSortiert().map((k) => `<option value="${k.id}">${esc(k.name)}</option>`).join("");
   if (f.dataset.o !== opts) { const w = f.value; f.innerHTML = opts; f.value = w; f.dataset.o = opts; }
   if (!neu && Date.now() - protLetzt < 8000) return;
   protLetzt = Date.now();
@@ -1161,12 +1224,12 @@ $("#kp-layout-dazu").onclick = () => { if (K.markiert) kpLayoutDazu(K.markiert);
 function kpZieleZeichnen(neu) {
   const k = K.form; if (!k) return;
   const z = k.ziele = k.ziele || { klienten: [], gruppen: [] };
-  const sch = JSON.stringify([Object.values(A.klienten).map((x) => [x.id, x.name, x.farbe, x.online]), Object.values(A.gruppen)]);
+  const sch = JSON.stringify([klientenSortiert().map((x) => [x.id, x.name, x.farbe, x.online]), Object.values(A.gruppen)]);
   if (!neu && $("#kp-ziele-klienten").dataset.s === sch) return;
   $("#kp-ziele-klienten").dataset.s = sch;
   $("#kp-alle").checked = !!z.alle;
   $("#kp-ziele-gruppen").innerHTML = Object.values(A.gruppen).map((g) => `<label class="haken"><input type="checkbox" data-zg="${g.id}" ${z.gruppen.includes(g.id) ? "checked" : ""} ${z.alle ? "disabled" : ""}> Gruppe <b>${esc(g.name)}</b></label>`).join("");
-  $("#kp-ziele-klienten").innerHTML = Object.values(A.klienten).map((c) => `<label class="haken"><input type="checkbox" data-zk="${c.id}" ${z.klienten.includes(c.id) ? "checked" : ""} ${z.alle ? "disabled" : ""}><span class="punkt" style="background:${c.farbe}"></span> ${esc(c.name)} ${c.online ? "" : '<span class="hinweis">(getrennt)</span>'}</label>`).join("") ||
+  $("#kp-ziele-klienten").innerHTML = klientenSortiert().map((c) => `<label class="haken"><input type="checkbox" data-zk="${c.id}" ${z.klienten.includes(c.id) ? "checked" : ""} ${z.alle ? "disabled" : ""}><span class="punkt" style="background:${c.farbe}"></span> ${esc(c.name)} ${c.online ? "" : '<span class="hinweis">(getrennt)</span>'}</label>`).join("") ||
     '<span class="hinweis">Noch keine Bildschirme verbunden – „Alle Bildschirme“ ankreuzen, dann bekommen sie die Kampagne, sobald sie sich melden.</span>';
   $$("[data-zg]").forEach((c) => (c.onchange = () => { z.gruppen = $$("[data-zg]").filter((x) => x.checked).map((x) => x.dataset.zg); }));
   $$("[data-zk]").forEach((c) => (c.onchange = () => { z.klienten = $$("[data-zk]").filter((x) => x.checked).map((x) => x.dataset.zk); }));

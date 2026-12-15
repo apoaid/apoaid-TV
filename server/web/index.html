@@ -82,6 +82,11 @@
   /* Übersicht */
   .bildschirme { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; }
   .bs { border: 1px solid var(--linie); border-radius: 12px; padding: 12px 14px; border-left-width: 6px; }
+  .bs .griff { flex: none; background: none; color: #999; border: 0; padding: 4px 2px; font-size: 20px; line-height: 1; cursor: grab;
+               touch-action: none; user-select: none; -webkit-user-select: none; }
+  .bs .griff:hover, .bs .griff:focus-visible { color: var(--rot); }
+  .bs.gezogen { opacity: .65; box-shadow: 0 8px 24px rgba(0,0,0,.25); outline: 2px dashed var(--rot); }
+  body.sortiert, body.sortiert * { cursor: grabbing !important; user-select: none; }
   .bs .titel { display: flex; gap: 8px; align-items: center; font-weight: 700; font-size: 16px; }
   .bs .titel input { font-weight: 700; border-color: transparent; padding: 3px 6px; }
   .bs .titel input:hover { border-color: #ddd; }

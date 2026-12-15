@@ -933,6 +933,14 @@ def bauen(app):
                     k["ausrichtung"] = d["ausrichtung"] if d["ausrichtung"] in ("quer", "hoch") else ""
                 a.speichern()
                 return
+            if pfad == "/api/klient/reihenfolge":   # Karten in der Übersicht umsortiert
+                ids = d.get("ids")
+                if not isinstance(ids, list):
+                    raise Fehler("Reihenfolge fehlt")
+                for i, kid in enumerate(x for x in ids if isinstance(x, str) and x in a.d["klienten"]):
+                    a.d["klienten"][kid]["position"] = i
+                a.speichern()
+                return
             if pfad == "/api/klient/entfernen":
                 k = a.d["klienten"].pop(d.get("id"), None)
                 if k:

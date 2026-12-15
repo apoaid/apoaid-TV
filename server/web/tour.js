@@ -49,7 +49,7 @@
         <b>Einstellungen</b> finden Sie Backup, Passwort und Grundeinstellungen.` },
     { kap: "Übersicht", reiter: "uebersicht", ziel: "#bildschirme .bs, #bs-leer", titel: "Ein Bildschirm",
       text: `Jeder Raspberry Pi (oder Windows-PC im Schaufenster) meldet sich von selbst und bekommt eine Karte.
-        Name und Farbe ändern Sie direkt in der Karte; die Farbe taucht im Kalender wieder auf.<ul>
+        Name und Farbe ändern Sie direkt in der Karte; die Farbe taucht im Kalender wieder auf. Am Griff ⠿ ziehen Sie die Karten in Ihre Wunsch-Reihenfolge.<ul>
         <li><b>verbunden / getrennt</b>: Ein getrennter Bildschirm spielt aus seinem Speicher einfach weiter.</li>
         <li><b>Zeigt gerade</b>: welche Kampagne und welches Layout gerade laufen.</li>
         <li><b>Speicher</b>: Füllstand der SD-Karte. <b>Auflösung und Ausrichtung</b> stellen Sie je Bildschirm ein,
