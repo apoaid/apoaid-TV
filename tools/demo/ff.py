@@ -1,9 +1,10 @@
 """Mini-Marionette-Client für Firefox (headless), ohne Selenium. Nur für Demo-Screenshots/Tests."""
 import json, socket, subprocess, time, base64, os, tempfile, shutil
 class FF:
-    def __init__(self, breite=1400, hoehe=900, port=2829):
+    def __init__(self, breite=1400, hoehe=900, port=2829, prefs=None):
         self.profil = tempfile.mkdtemp(prefix="ffprof", dir=os.path.join(os.path.dirname(os.path.abspath(__file__)), "aus"))
-        open(os.path.join(self.profil, "user.js"), "w").write(f'user_pref("marionette.port", {port});\n')
+        open(os.path.join(self.profil, "user.js"), "w").write(f'user_pref("marionette.port", {port});\n' +
+                                                               "".join(f'user_pref("{k}", {json.dumps(v)});\n' for k, v in (prefs or {}).items()))
         self.p = subprocess.Popen(["firefox-esr", "--headless", "--marionette", "--no-remote", "-profile", self.profil,
                                    f"--width={breite}", f"--height={hoehe}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for _ in range(240):

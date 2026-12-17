@@ -41,6 +41,7 @@
   #wisch.an { opacity: 1; }
   #wisch i { width: 1.6vh; height: 1.6vh; border-radius: 50%; background: rgba(255,255,255,.45); }
   #wisch i.jetzt { background: #fff; }
+  #wisch span { color: #fff; font-size: 2.4vh; white-space: nowrap; }
   /* Nach oben wischen: Übersicht der Layouts der laufenden Kampagne */
   #uebersicht { position: absolute; inset: 0; z-index: 60; background: rgba(12,12,12,.92); color: #fff; display: none;
                 flex-direction: column; padding: 4vh 4vw; box-sizing: border-box; }
@@ -300,6 +301,7 @@ function weiter() {
   vorbereitung = true;
   Promise.race([bereit, new Promise((r) => setTimeout(r, 3000))]).then(() => {
     vorbereitung = false;
+    if (wischWartet) { const g = wischWartet; wischWartet = null; setTimeout(g, 0); }   // Geste kam während des Ladens
     seite(null);
     videos.forEach((v) => v.play().catch(() => { v.muted = true; v.play().catch(() => {}); }));
     D.kollageStarten(b, e.layout);   // Fotokollage: Fotos wechseln (hört mit der Ebene von selbst auf)
@@ -316,16 +318,22 @@ let stapel = 1;
 /* Touchscreen: nach links wischen = nächstes Layout, nach rechts wischen = voriges.
    Danach läuft alles mit der normalen Anzeigedauer weiter. Hängt der Fernseher hochkant und wird
    gedreht, gilt die Richtung so, wie man auf das Bild schaut. */
-let wischStart = null, wischUhr = null;
+let wischStart = null, wischUhr = null, wischWartet = null;
+function wischHinweis(html) {
+  const w = $("#wisch");
+  w.innerHTML = html;
+  w.classList.add("an"); clearTimeout(wischUhr); wischUhr = setTimeout(() => w.classList.remove("an"), 2000);
+}
 function wischen(richtung) {
-  if (!plan || vorbereitung || !laeuft || !aktuell || uebersichtOffen) return;
+  if (!plan || !laeuft || !aktuell || uebersichtOffen) return;
+  if (vorbereitung) { wischWartet = () => wischen(richtung); return; }   // nächstes Layout lädt noch: danach ausführen
   const folge = aktiveFolge().length ? aktiveFolge() : standardFolge();
-  if (folge.length < 2) return;
+  if (folge.length < 2) return wischHinweis("<span>Nur ein Layout – nach oben wischen zeigt die Übersicht</span>");
   if (richtung < 0) { idx = (idx - 2 + 2 * folge.length) % folge.length; aktuell = null; }   // zurück: kein „Durchlauf fertig“
   weiter();
-  const w = $("#wisch"), jetztIdx = idx;
-  w.innerHTML = folge.length <= 30 ? folge.map((_, i) => `<i class="${i === jetztIdx ? "jetzt" : ""}"></i>`).join("") : "";
-  w.classList.add("an"); clearTimeout(wischUhr); wischUhr = setTimeout(() => w.classList.remove("an"), 2000);
+  const jetztIdx = idx;
+  wischHinweis(folge.length <= 30 ? folge.map((_, i) => `<i class="${i === jetztIdx ? "jetzt" : ""}"></i>`).join("")
+                                  : `<span>${jetztIdx + 1} / ${folge.length}</span>`);
 }
 let uebersichtOffen = false, uebersichtUhr = null;
 function uebersichtZu(neustarten) {
@@ -340,7 +348,8 @@ function uebersichtZu(neustarten) {
   }
 }
 function uebersichtAuf() {
-  if (!plan || vorbereitung || !laeuft || !aktuell || uebersichtOffen) return;
+  if (!plan || !laeuft || !aktuell || uebersichtOffen) return;
+  if (vorbereitung) { wischWartet = uebersichtAuf; return; }
   const folge = aktiveFolge().length ? aktiveFolge() : standardFolge();
   if (!folge.length) return;
   clearTimeout(uhr);   // solange die Übersicht offen ist, wechselt nichts
@@ -384,24 +393,52 @@ function antippen(e) {
   idx = i - 1; aktuell = null;   // springen: kein „Durchlauf fertig“
   weiter();
 }
-addEventListener("pointerdown", (e) => { wischStart = { x: e.clientX, y: e.clientY, t: Date.now() }; });
-addEventListener("pointerup", (e) => {
-  const s = wischStart; wischStart = null;
-  if (!s) return;
-  if (Math.hypot(e.clientX - s.x, e.clientY - s.y) < 25 && Date.now() - s.t < 800) return antippen(e);
-  if (Date.now() - s.t > 1200) return;
-  let dx = e.clientX - s.x, dy = e.clientY - s.y;
+/* Gesten erkennen. Der Finger wird laufend verfolgt (pointermove/touchmove), und ausgewertet wird
+   beim Loslassen ODER wenn Browser/System die Geste abbrechen (pointercancel, z. B. Randgesten unter
+   Windows) – dann mit der letzten bekannten Position. Touch-Ereignisse dienen als Ersatz, falls ein
+   Browser keine Pointer-Ereignisse für den Finger liefert; jede Geste zählt nur einmal. */
+function gesteStart(x, y, quelle) {
+  if (wischStart && wischStart.quelle !== quelle && Date.now() - wischStart.t < 1500) return;   // läuft schon über die andere Quelle
+  wischStart = { x, y, lx: x, ly: y, t: Date.now(), quelle };
+}
+function gesteBewegt(x, y, quelle) { if (wischStart && wischStart.quelle === quelle) { wischStart.lx = x; wischStart.ly = y; } }
+function gesteEnde(x, y, quelle, ziel) {
+  const s = wischStart;
+  if (!s || s.quelle !== quelle) return;
+  wischStart = null;
+  if (x == null) { x = s.lx; y = s.ly; }
+  const dauer = Date.now() - s.t;
+  if (Math.hypot(x - s.x, y - s.y) < 25) return dauer < 800 && ziel ? antippen({ target: ziel }) : undefined;
+  if (dauer > 2500) return;   // langsames Ziehen ist keine Wischgeste
+  let dx = x - s.x, dy = y - s.y;
   const t = $("#dreh").style.transform;   // gedrehte Darstellung: Bildschirm-Achsen in Bild-Achsen umrechnen
+  const gedreht = t.includes("rotate(90deg)") || t.includes("rotate(-90deg)");
   if (t.includes("rotate(90deg)")) [dx, dy] = [dy, -dx];
   else if (t.includes("rotate(-90deg)")) [dx, dy] = [-dy, dx];
-  const hoehe = $("#dreh").clientHeight;
-  // eindeutig senkrecht: nach oben = Übersicht, nach unten = Übersicht schließen
-  if (Math.abs(dy) >= Math.max(80, hoehe * 0.12) && Math.abs(dy) > 2 * Math.abs(dx)) return dy < 0 ? uebersichtAuf() : uebersichtZu(true);
+  const bildB = gedreht ? innerHeight : innerWidth, bildH = gedreht ? innerWidth : innerHeight;
+  // überwiegend senkrecht: nach oben = Übersicht, nach unten = Übersicht schließen
+  if (Math.abs(dy) >= Math.max(50, bildH * 0.08) && Math.abs(dy) > 1.2 * Math.abs(dx)) return dy < 0 ? uebersichtAuf() : uebersichtZu(true);
   if (uebersichtOffen) return;
-  if (Math.abs(dx) < Math.max(60, innerWidth * 0.06) || Math.abs(dx) < 1.5 * Math.abs(dy)) return;
-  wischen(dx < 0 ? 1 : -1);
+  if (Math.abs(dx) >= Math.max(50, bildB * 0.05) && Math.abs(dx) > 1.2 * Math.abs(dy)) wischen(dx < 0 ? 1 : -1);
+}
+addEventListener("pointerdown", (e) => { if (e.isPrimary !== false) gesteStart(e.clientX, e.clientY, "p"); });
+addEventListener("pointermove", (e) => { if (e.isPrimary !== false) gesteBewegt(e.clientX, e.clientY, "p"); });
+addEventListener("pointerup", (e) => { if (e.isPrimary !== false) gesteEnde(e.clientX, e.clientY, "p", e.target); });
+addEventListener("pointercancel", (e) => {
+  if (e.isPrimary === false) return;
+  // liefert der Browser für den Finger noch Touch-Ereignisse, wertet die die Geste zu Ende aus
+  if (fingerAuf && wischStart && wischStart.quelle === "p") wischStart.quelle = "t";
+  else gesteEnde(null, null, "p", null);
 });
-addEventListener("pointercancel", () => { wischStart = null; });
+const finger = (e) => (e.changedTouches && e.changedTouches[0]) || null;
+let fingerAuf = false;
+addEventListener("touchstart", () => { fingerAuf = true; }, { passive: true, capture: true });
+addEventListener("touchend", (e) => { fingerAuf = e.touches.length > 0; }, { passive: true, capture: true });
+addEventListener("touchcancel", () => { fingerAuf = false; }, { passive: true, capture: true });
+addEventListener("touchstart", (e) => { const f = finger(e); if (f && e.touches.length === 1) gesteStart(f.clientX, f.clientY, "t"); }, { passive: true });
+addEventListener("touchmove", (e) => { const f = finger(e); if (f) gesteBewegt(f.clientX, f.clientY, "t"); }, { passive: true });
+addEventListener("touchend", (e) => { const f = finger(e); if (f) gesteEnde(f.clientX, f.clientY, "t", e.target); }, { passive: true });
+addEventListener("touchcancel", () => gesteEnde(null, null, "t", null), { passive: true });
 function planeWeiter(e, videos, einzig) {
   clearTimeout(uhr);
   if (e.video_ende && videos.length && !e.layout.kollage) {
