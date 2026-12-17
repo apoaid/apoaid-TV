@@ -154,6 +154,7 @@
         if (!zeigen) { d.style.display = "none"; d.style.opacity = "0"; }
         const v = d.querySelector("video");
         if (v && !opt.editor) { v.loop = false; v.preload = zeigen ? "auto" : "metadata"; }
+        if (v && opt.editor && !zeigen) { v.autoplay = false; v.preload = "metadata"; }   // unsichtbar: nicht nebenher abspielen
         nr++;
       }
       buehne.appendChild(d);
@@ -298,7 +299,9 @@
         const alt = fotos[i]; i = (i + 1) % fotos.length;
         const nv = fotos[i].querySelector("video"), av = alt.querySelector("video");
         if (nv) { nv.preload = "auto"; nv.currentTime = 0; nv.play().catch(() => { nv.muted = true; nv.play().catch(() => {}); }); }
-        uebergang(alt, fotos[i], art(), ms, standzeit(i)).then(() => { if (av && av !== nv) av.pause(); });
+        // das ausgeblendete Video gleich zurückspulen: sonst zeigt es in der nächsten Runde beim
+        // Einblenden kurz sein letztes Bild, bis es wieder von vorn läuft
+        uebergang(alt, fotos[i], art(), ms, standzeit(i)).then(() => { if (av && av !== nv) { av.pause(); try { av.currentTime = 0; } catch (e) {} } });
         planen();
       });
     };

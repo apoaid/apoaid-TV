@@ -1064,7 +1064,9 @@ function vorschau(folge, titel) {
     const b = D.bauen(e.layout, W, H, medienUrl, { ton: true, schleife: !e.video_ende });
     f.appendChild(b); D.einpassen(b, f, W, H);
     D.kollageStarten(b, e.layout);
-    const videos = $$("video", b);
+    // ausgeblendete Teile einer Kollage startet der Fotowechsel selbst (sonst laufen alle Videos
+    // gleichzeitig los, mit Ton durcheinander, und sind schon durch, wenn sie dran sind)
+    const videos = $$("video", b).filter((v) => !v.closest(".tv-foto") || v.closest(".tv-foto").style.display !== "none");
     // Browser spielen Videos mit Ton oft erst nach einem Klick ab -> dann stumm starten
     videos.forEach((v) => { v.autoplay = true; const p = v.play(); if (p) p.catch(() => { v.muted = true; v.play().catch(() => {}); }); });
     $("#dlg-info").textContent = folge.length > 1 ? `${(i % folge.length) + 1} / ${folge.length}: ${e.layout.name} (${e.video_ende ? "bis Videoende" : e.dauer + " s"})` : "";

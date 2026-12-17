@@ -66,9 +66,23 @@ def _gerade(x):
     return max(2, int(round(x)) // 2 * 2)
 
 
+def _ueberblendung(sek):
+    """Länge eines Übergangs in Sekunden (hängt von der Standzeit je Foto ab)."""
+    return round(min(1.2, sek * 0.3), 2)
+
+
+def _zu_kurz(dauer, sek):
+    """Video kürzer als zwei Übergänge? Dann steht es so lange wie ein Foto (letztes Bild bleibt stehen)."""
+    return dauer < 2 * _ueberblendung(sek) + 0.5
+
+
 def _bilder(sek):
     """Sekunden -> ganze Bilder (alle Schnitte liegen genau auf Bildgrenzen)."""
     return max(1, int(round(sek * FPS)))
+
+
+def kollage_sek(layout):
+    return max(2, min(600, int(layout.get("kollage_sek") or 6)))
 
 
 class Kollagen:
@@ -118,6 +132,8 @@ class Kollagen:
             if t["video"]:
                 t["dauer"] = round(float(m.get("dauer") or 0), 2)
                 t["ton"] = bool(el.get("ton"))
+                if _zu_kurz(t["dauer"], kollage_sek(layout)):
+                    t["kurz"] = True    # früher weggelassen; so wird eine alte Kollage damit neu gerechnet
             teile.append(t)
         if not teile:
             return None
@@ -127,7 +143,7 @@ class Kollagen:
              "hintergrund": layout.get("hintergrund") or "#000000",
              "hg_bild": (hg_bild or {}).get("dateien", {}).get("bild") if hg_bild and hg_bild.get("status") == "fertig" else None,
              "hg_anpassung": layout.get("hintergrund_anpassung") or "fuellen",
-             "sek": max(2, min(600, int(layout.get("kollage_sek") or 6))),
+             "sek": kollage_sek(layout),
              "uebergang": layout.get("uebergang") or "zufall",
              "reihenfolge": "zufall" if layout.get("reihenfolge") == "zufall" else "fest"}
         if b["reihenfolge"] == "zufall" and mit_tag:
@@ -378,17 +394,18 @@ class Kollagen:
     def _rechnen(self, s, k):
         b = k["beschreibung"]
         W, H, sek = b["W"], b["H"], b["sek"]
-        d = round(min(1.2, sek * 0.3), 2)
+        d = _ueberblendung(sek)
         zufall = random.Random(s)
-        # Videos, die kürzer als zwei Übergänge sind, passen nicht hinein
-        teile = [t for t in b["teile"] if not t["video"] or t.get("dauer", 0) >= 2 * d + 0.5]
+        teile = list(b["teile"])
         if not teile:
             raise RuntimeError("keine verwendbaren Fotos oder Videos")
         if b["reihenfolge"] == "zufall":
             zufall.shuffle(teile)
         n = len(teile)
-        # Länge jedes Teils in voller Fassung: Foto = Standzeit + Übergang, Video = ganzes Video
-        laengen = [(t["dauer"] if t["video"] else (sek + d if n > 1 else sek)) for t in teile]
+        # Länge jedes Teils in voller Fassung: Foto = Standzeit + Übergang, Video = ganzes Video;
+        # ein sehr kurzes Video steht wie ein Foto (sein letztes Bild bleibt stehen, Ton wird mit Stille aufgefüllt)
+        foto = sek + d if n > 1 else sek
+        laengen = [((foto if _zu_kurz(t["dauer"], sek) else t["dauer"]) if t["video"] else foto) for t in teile]
         laengen = [_bilder(x) / FPS for x in laengen]
         # arten[j] = Übergang HIN ZU Teil j (arten[0] = vom letzten zurück zum ersten)
         arten, letzte = [], None
