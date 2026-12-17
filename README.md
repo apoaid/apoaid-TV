@@ -265,10 +265,16 @@ Die Protokolle liegen hier:
 
 Hat der Bildschirm einen Touchscreen, kann man durch die Layouts der laufenden Kampagne wischen:
 **nach links** zum nächsten, **nach rechts** zum vorigen. Unten zeigen kurz Punkte, an welcher Stelle man ist.
-Danach läuft die Kampagne mit der normalen Anzeigedauer weiter. **Nach oben wischen** öffnet eine Übersicht mit
-allen Layouts der laufenden Kampagne (das gerade gezeigte ist rot umrandet). Antippen zeigt das Layout, nach unten
-wischen schließt die Übersicht. Solange sie offen ist, wechselt nichts. Nach 30 Sekunden ohne Berührung schließt sie sich von selbst. Bei hochkant gedrehten Fernsehern gilt die
-Richtung so, wie man auf das Bild schaut. Das klappt am Raspberry Pi und am Schaufenster-PC.
+Danach läuft die Kampagne mit der normalen Anzeigedauer weiter. **Nach oben wischen** oder **doppelt tippen** öffnet
+eine Übersicht mit allen Layouts der laufenden Kampagne (das gerade gezeigte ist rot umrandet). Antippen zeigt das
+Layout, ✕ oder nach unten wischen schließt die Übersicht. Bei vielen Layouts blättert man darin mit dem Finger nach
+oben und unten. Solange sie offen ist, wechselt nichts. Nach 45 Sekunden ohne Berührung schließt sie sich von selbst.
+Bei hochkant gedrehten Fernsehern gilt die Richtung so, wie man auf das Bild schaut. Das klappt am Raspberry Pi und
+am Schaufenster-PC.
+
+Jede Berührung zeigt kurz einen hellen Kreis: So sieht man sofort, ob der Finger überhaupt ankommt. Am besten in der
+Bildschirmmitte wischen, denn Wischen vom Rand nutzt Windows selbst. Jede Geste steht mit ihrem Ergebnis im Protokoll
+des Bildschirms (`bildschirm.log`, auch in der Diagnose-Datei).
 
 ## Die Reiter
 

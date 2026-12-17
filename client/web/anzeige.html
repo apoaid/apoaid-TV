@@ -7,11 +7,12 @@
 /* Fehler der Abspielseite ins Protokoll des Bildschirms schreiben (bildschirm.log, Diagnose).
    Steht ganz oben, damit auch Fehler beim Laden der übrigen Skripte ankommen. */
 (function () {
-  var gesendet = {}, anzahl = 0;
+  var gesendet = {}, anzahl = 0, gesten = 0;
   function senden(art, text) {
     text = String(text).slice(0, 600);
-    if (gesendet[text] || anzahl > 50) return;
-    gesendet[text] = 1; anzahl++;
+    if (art === "geste") { if (++gesten > 2000) return; }   // Gesten: jede einzeln (nur ins Bildschirm-Protokoll)
+    else if (gesendet[text] || anzahl > 50) return;
+    else { gesendet[text] = 1; anzahl++; }
     try {
       var x = new XMLHttpRequest();
       x.open("POST", "/api/anzeige/fehler"); x.setRequestHeader("Content-Type", "application/json");
@@ -43,18 +44,28 @@
   #wisch i.jetzt { background: #fff; }
   #wisch span { color: #fff; font-size: 2.4vh; white-space: nowrap; }
   /* Nach oben wischen: Übersicht der Layouts der laufenden Kampagne */
-  #uebersicht { position: absolute; inset: 0; z-index: 60; background: rgba(12,12,12,.92); color: #fff; display: none;
-                flex-direction: column; padding: 4vh 4vw; box-sizing: border-box; }
+  /* Einheit --e = 1 % der kurzen Bildseite (stimmt auch, wenn die Darstellung gedreht ist) */
+  #uebersicht { --e: 1vmin; position: absolute; inset: 0; z-index: 60; background: rgba(12,12,12,.94); color: #fff; display: none;
+                flex-direction: column; padding: calc(var(--e) * 3.5) calc(var(--e) * 3.5) 0; box-sizing: border-box; }
   #uebersicht.an { display: flex; }
-  #uebersicht h2 { margin: 0 0 .6vh; font-size: 4vh; }
-  #uebersicht .tipp { font-size: 2.2vh; color: #bbb; margin-bottom: 2.5vh; }
-  #uebersicht .gitter { flex: 1; display: grid; gap: 2.4vh; align-content: center; min-height: 0; }
-  #uebersicht .kachel { display: flex; flex-direction: column; min-height: 0; }
-  #uebersicht .bild { position: relative; flex: 1; min-height: 0; overflow: hidden; border-radius: 1vh; background: #000;
-                      outline: .4vh solid rgba(255,255,255,.18); }
-  #uebersicht .kachel.jetzt .bild { outline: .6vh solid var(--rot); }
-  #uebersicht .name { font-size: 2.1vh; margin-top: .8vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #uebersicht .kopf { display: flex; align-items: flex-start; gap: calc(var(--e) * 2); }
+  #uebersicht h2 { margin: 0 0 calc(var(--e) * .6); font-size: calc(var(--e) * 4); flex: 1; min-width: 0; }
+  #uebersicht .zu { flex: none; font-size: calc(var(--e) * 3.4); line-height: 1; padding: calc(var(--e) * 1.4) calc(var(--e) * 2.2);
+                    border-radius: calc(var(--e) * 1.2); background: rgba(255,255,255,.14); }
+  #uebersicht .tipp { font-size: calc(var(--e) * 2.2); color: #bbb; margin-bottom: calc(var(--e) * 2.2); }
+  #uebersicht .gitter { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; display: grid; gap: calc(var(--e) * 2.4);
+                        align-content: start; justify-content: center; padding: calc(var(--e) * .8) 0 calc(var(--e) * 3.5); scrollbar-width: none; }
+  #uebersicht .gitter::-webkit-scrollbar { display: none; }
+  #uebersicht .gitter.passt { align-content: center; }
+  #uebersicht .bild { position: relative; overflow: hidden; border-radius: calc(var(--e) * 1); background: #000;
+                      outline: calc(var(--e) * .4) solid rgba(255,255,255,.18); }
+  #uebersicht .kachel.jetzt .bild { outline: calc(var(--e) * .6) solid var(--rot); }
+  #uebersicht .name { font-size: calc(var(--e) * 2.1); margin-top: calc(var(--e) * .8); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #uebersicht .kachel.jetzt .name::before { content: "▶ "; color: var(--rot); }
+  /* Rückmeldung bei jeder Berührung: man sieht sofort, ob der Finger ankommt */
+  .tupfer { position: fixed; width: 9vmin; height: 9vmin; margin: -4.5vmin 0 0 -4.5vmin; border-radius: 50%; pointer-events: none; z-index: 200;
+            background: rgba(255,255,255,.28); border: .35vmin solid rgba(255,255,255,.75); animation: tupf .55s ease-out forwards; }
+  @keyframes tupf { from { transform: scale(.35); opacity: 1; } to { transform: scale(1.3); opacity: 0; } }
   #dreh { position: absolute; left: 0; top: 0; width: 100vw; height: 100vh; overflow: hidden; transform-origin: 0 0; }
   .ebene { position: absolute; inset: 0; opacity: 0; transition: opacity .6s ease; overflow: hidden; }
   .ebene.an { opacity: 1; }
@@ -134,7 +145,7 @@
   <div id="overlay"></div>
   <div id="punkt"></div>
   <div id="wisch"></div>
-  <div id="uebersicht"><h2 id="ue-titel"></h2><div class="tipp">Antippen zeigt das Layout · nach unten wischen schließt</div><div class="gitter" id="ue-gitter"></div></div>
+  <div id="uebersicht"><div class="kopf"><h2 id="ue-titel"></h2><div class="zu" id="ue-zu">✕</div></div><div class="tipp" id="ue-tipp"></div><div class="gitter" id="ue-gitter"></div></div>
 </div>
 <div id="version"></div>
 
@@ -318,24 +329,36 @@ let stapel = 1;
 /* Touchscreen: nach links wischen = nächstes Layout, nach rechts wischen = voriges.
    Danach läuft alles mit der normalen Anzeigedauer weiter. Hängt der Fernseher hochkant und wird
    gedreht, gilt die Richtung so, wie man auf das Bild schaut. */
-let wischStart = null, wischUhr = null, wischWartet = null;
+let wischStart = null, wischUhr = null, wischWartet = null, letzterTipp = null;
 function wischHinweis(html) {
   const w = $("#wisch");
   w.innerHTML = html;
   w.classList.add("an"); clearTimeout(wischUhr); wischUhr = setTimeout(() => w.classList.remove("an"), 2000);
 }
+/* Jede Geste mit Ergebnis ins Protokoll des Bildschirms (bildschirm.log, Diagnose) – so lässt sich
+   unterscheiden, ob der Finger nicht ankommt, die Geste nicht erkannt wird oder die Anzeige sie ablehnt. */
+function gesteMelden(text) {
+  try {
+    window.__melde("geste", `${text} · lädt: ${vorbereitung ? "ja" : "nein"} · läuft: ${laeuft ? laeuft.layout : "–"}` +
+      ` · Übersicht: ${uebersichtOffen ? "offen" : "zu"} · ${new Date().toLocaleTimeString("de-DE")}`);
+  } catch (e) { /* nichts zu tun */ }
+}
+/* liefert, was passiert ist (für das Protokoll) */
 function wischen(richtung) {
-  if (!plan || !laeuft || !aktuell || uebersichtOffen) return;
-  if (vorbereitung) { wischWartet = () => wischen(richtung); return; }   // nächstes Layout lädt noch: danach ausführen
+  if (uebersichtOffen) return "Übersicht ist offen";
+  if (!plan || !laeuft || !aktuell) { wischHinweis("<span>Gerade läuft nichts zum Blättern</span>"); return "es läuft nichts"; }
+  if (vorbereitung) { wischWartet = () => wischen(richtung); return "folgt, sobald das Layout geladen ist"; }
   const folge = aktiveFolge().length ? aktiveFolge() : standardFolge();
-  if (folge.length < 2) return wischHinweis("<span>Nur ein Layout – nach oben wischen zeigt die Übersicht</span>");
+  if (folge.length < 2) { wischHinweis("<span>Nur ein Layout – nach oben wischen oder doppelt tippen zeigt die Übersicht</span>"); return "nur ein Layout"; }
   if (richtung < 0) { idx = (idx - 2 + 2 * folge.length) % folge.length; aktuell = null; }   // zurück: kein „Durchlauf fertig“
   weiter();
   const jetztIdx = idx;
   wischHinweis(folge.length <= 30 ? folge.map((_, i) => `<i class="${i === jetztIdx ? "jetzt" : ""}"></i>`).join("")
                                   : `<span>${jetztIdx + 1} / ${folge.length}</span>`);
+  return "Layout " + (jetztIdx + 1) + " von " + folge.length;
 }
 let uebersichtOffen = false, uebersichtUhr = null;
+function uebersichtWecker() { clearTimeout(uebersichtUhr); uebersichtUhr = setTimeout(() => uebersichtZu(true), 45000); }
 function uebersichtZu(neustarten) {
   if (!uebersichtOffen) return;
   uebersichtOffen = false; clearTimeout(uebersichtUhr);
@@ -347,81 +370,142 @@ function uebersichtZu(neustarten) {
     planeWeiter(aktuell.e, vs, false);
   }
 }
+/* Übersicht der Layouts. Passen alle gut erkennbar auf den Bildschirm, stehen sie nebeneinander;
+   sonst werden die Vorschauen nicht winzig, sondern man blättert (wischen, Mausrad). Größen richten
+   sich nach dem Bild, wie man es sieht – also auch bei hochkant gedrehter Darstellung. */
 function uebersichtAuf() {
-  if (!plan || !laeuft || !aktuell || uebersichtOffen) return;
-  if (vorbereitung) { wischWartet = uebersichtAuf; return; }
+  if (uebersichtOffen) return "schon offen";
+  if (!plan || !laeuft || !aktuell) return "es läuft nichts";
+  if (vorbereitung) { wischWartet = uebersichtAuf; return "folgt, sobald das Layout geladen ist"; }
   const folge = aktiveFolge().length ? aktiveFolge() : standardFolge();
-  if (!folge.length) return;
+  if (!folge.length) return "keine Layouts";
   clearTimeout(uhr);   // solange die Übersicht offen ist, wechselt nichts
   uebersichtOffen = true;
   const namen = folge.map((x) => x.k.name).filter((v, i, a) => a.indexOf(v) === i);
   $("#ue-titel").textContent = (namen.length > 1 ? "Kampagnen: " : "Kampagne: ") + namen.join(" · ");
-  const g = $("#ue-gitter"), n = Math.min(folge.length, 24);
-  $("#uebersicht").classList.add("an");
-  // Spaltenzahl so wählen, dass die Vorschauen möglichst groß werden
+  const u = $("#uebersicht"), g = $("#ue-gitter"), dreh = $("#dreh"), n = Math.min(folge.length, 60);
+  const E = Math.min(dreh.clientWidth, dreh.clientHeight) / 100;
+  u.style.setProperty("--e", E + "px");
+  g.innerHTML = ""; g.scrollTop = 0;
+  u.classList.add("an");
   const [W0, H0] = D.leinwandFuer(folge[0].e.layout, plan.leinwand[0], plan.leinwand[1]);
-  const gb = g.clientWidth, gh = g.clientHeight, luecke = innerHeight * 0.024, zeile = innerHeight * 0.035;
+  const gb = g.clientWidth - 4, gh = g.clientHeight - E * 4.3, luecke = E * 2.4, zeile = E * 4;
+  // 1. Versuch: alle auf einmal, Spaltenzahl so, dass die Vorschauen möglichst groß werden
   let sp = 1, best = 0;
   for (let c = 1; c <= n; c++) {
     const r = Math.ceil(n / c), w = (gb - (c - 1) * luecke) / c, h = (gh - (r - 1) * luecke) / r - zeile;
     const f = Math.min(w / W0, h / H0);
     if (f > best) { best = f; sp = c; }
   }
-  g.style.gridTemplateColumns = `repeat(${sp}, 1fr)`;
-  g.style.gridTemplateRows = `repeat(${Math.ceil(n / sp)}, 1fr)`;
+  // zu klein? Dann höchstens 3 Spalten und blättern
+  const minB = gb * (dreh.clientHeight > dreh.clientWidth ? 0.30 : 0.28);
+  let kb = best * W0 * 0.97, blaettern = false;   // etwas Luft, damit nichts wegen Rundungen blättert
+  if (kb < minB && n > 1) {
+    blaettern = true;
+    sp = Math.max(1, Math.min(n, Math.floor((gb + luecke) / (minB + luecke))));
+    kb = (gb - (sp - 1) * luecke) / sp;
+    if (kb * H0 / W0 > gh - zeile) kb = (gh - zeile) * W0 / H0;   // eine Vorschau nie höher als der sichtbare Bereich
+  }
+  const kh = kb * H0 / W0;
+  g.classList.toggle("passt", !blaettern);
+  g.style.gridTemplateColumns = `repeat(${sp}, ${Math.floor(kb)}px)`;
+  g.style.gridTemplateRows = "";
+  $("#ue-tipp").textContent = blaettern ? "Wischen blättert · Antippen zeigt das Layout · ✕ schließt"
+                                        : "Antippen zeigt das Layout · nach unten wischen oder ✕ schließt";
   folge.slice(0, n).forEach((x, i) => {
     const kachel = document.createElement("div");
     kachel.className = "kachel" + (i === idx ? " jetzt" : ""); kachel.dataset.i = i;
     kachel.innerHTML = `<div class="bild"></div><div class="name"></div>`;
     kachel.querySelector(".name").textContent = (i + 1) + ". " + (x.e.layout.name || "Layout") + (namen.length > 1 ? " – " + x.k.name : "");
+    const rahmen = kachel.querySelector(".bild");
+    rahmen.style.width = Math.floor(kb) + "px"; rahmen.style.height = Math.floor(kh) + "px";
     g.appendChild(kachel);
     const [W, H] = D.leinwandFuer(x.e.layout, plan.leinwand[0], plan.leinwand[1]);
     // Vorschau wie im Editor: bei Kollagen nur das erste Foto, Videos stehen auf einem Standbild
     const b = D.bauen(x.e.layout, W, H, medienUrl, { editor: true });
     b.querySelectorAll("video").forEach((v) => { v.muted = true; v.preload = "metadata"; if (v.src && !v.src.includes("#")) v.src += "#t=1"; });
-    const rahmen = kachel.querySelector(".bild");
     rahmen.appendChild(b); D.einpassen(b, rahmen, W, H);
   });
-  clearTimeout(uebersichtUhr); uebersichtUhr = setTimeout(() => uebersichtZu(true), 30000);
+  const j = g.querySelector(".kachel.jetzt");   // das laufende Layout ins Bild holen
+  if (j && blaettern) g.scrollTop = Math.max(0, j.offsetTop - g.offsetTop - luecke);
+  uebersichtWecker();
+  return "geöffnet" + (blaettern ? ` (${n} Layouts, zum Blättern)` : "");
 }
-function antippen(e) {
-  if (!uebersichtOffen) return;
-  const k = e.target && e.target.closest ? e.target.closest("#uebersicht .kachel") : null;
-  if (!k) return;
+function antippen(ziel) {
+  if (ziel && ziel.closest && ziel.closest("#ue-zu")) { uebersichtZu(true); return "Übersicht geschlossen"; }
+  const k = ziel && ziel.closest ? ziel.closest("#uebersicht .kachel") : null;
+  if (!k) return "neben die Vorschauen";
   const i = +k.dataset.i;
   uebersichtZu(false);
   idx = i - 1; aktuell = null;   // springen: kein „Durchlauf fertig“
   weiter();
+  return "Layout " + (i + 1) + " gewählt";
+}
+/* Bildschirm-Richtung -> Richtung im Bild (Fernseher hochkant, Darstellung gedreht) */
+function bildAchsen(dx, dy) {
+  const t = $("#dreh").style.transform;
+  if (t.includes("rotate(90deg)")) return [dy, -dx];
+  if (t.includes("rotate(-90deg)")) return [-dy, dx];
+  return [dx, dy];
+}
+function tupfer(x, y) {
+  const d = document.createElement("div");
+  d.className = "tupfer"; d.style.left = x + "px"; d.style.top = y + "px";
+  document.body.appendChild(d); setTimeout(() => d.remove(), 650);
 }
 /* Gesten erkennen. Der Finger wird laufend verfolgt (pointermove/touchmove), und ausgewertet wird
    beim Loslassen ODER wenn Browser/System die Geste abbrechen (pointercancel, z. B. Randgesten unter
    Windows) – dann mit der letzten bekannten Position. Touch-Ereignisse dienen als Ersatz, falls ein
-   Browser keine Pointer-Ereignisse für den Finger liefert; jede Geste zählt nur einmal. */
-function gesteStart(x, y, quelle) {
+   Browser keine Pointer-Ereignisse für den Finger liefert; jede Geste zählt nur einmal.
+   In der Übersicht blättert senkrechtes Wischen (selbst gerechnet, damit es auch gedreht stimmt). */
+function gesteStart(x, y, quelle, ziel) {
   if (wischStart && wischStart.quelle !== quelle && Date.now() - wischStart.t < 1500) return;   // läuft schon über die andere Quelle
-  wischStart = { x, y, lx: x, ly: y, t: Date.now(), quelle };
+  const imGitter = uebersichtOffen && !!(ziel && ziel.closest && ziel.closest("#ue-gitter"));
+  wischStart = { x, y, lx: x, ly: y, t: Date.now(), quelle, gitter: imGitter, oben: $("#ue-gitter").scrollTop <= 0, gescrollt: false };
+  tupfer(x, y);
+  if (uebersichtOffen) uebersichtWecker();
 }
-function gesteBewegt(x, y, quelle) { if (wischStart && wischStart.quelle === quelle) { wischStart.lx = x; wischStart.ly = y; } }
+function gesteBewegt(x, y, quelle) {
+  const s = wischStart;
+  if (!s || s.quelle !== quelle) return;
+  if (s.gitter && uebersichtOffen) {
+    const dy = bildAchsen(x - s.lx, y - s.ly)[1], g = $("#ue-gitter"), vorher = g.scrollTop;
+    g.scrollTop = vorher - dy;
+    if (Math.abs(g.scrollTop - vorher) > 0.5) s.gescrollt = true;
+  }
+  s.lx = x; s.ly = y;
+}
 function gesteEnde(x, y, quelle, ziel) {
   const s = wischStart;
   if (!s || s.quelle !== quelle) return;
   wischStart = null;
-  if (x == null) { x = s.lx; y = s.ly; }
+  const abgebrochen = x == null;
+  if (abgebrochen) { x = s.lx; y = s.ly; }
   const dauer = Date.now() - s.t;
-  if (Math.hypot(x - s.x, y - s.y) < 25) return dauer < 800 && ziel ? antippen({ target: ziel }) : undefined;
-  if (dauer > 2500) return;   // langsames Ziehen ist keine Wischgeste
-  let dx = x - s.x, dy = y - s.y;
-  const t = $("#dreh").style.transform;   // gedrehte Darstellung: Bildschirm-Achsen in Bild-Achsen umrechnen
-  const gedreht = t.includes("rotate(90deg)") || t.includes("rotate(-90deg)");
-  if (t.includes("rotate(90deg)")) [dx, dy] = [dy, -dx];
-  else if (t.includes("rotate(-90deg)")) [dx, dy] = [-dy, dx];
-  const bildB = gedreht ? innerHeight : innerWidth, bildH = gedreht ? innerWidth : innerHeight;
-  // überwiegend senkrecht: nach oben = Übersicht, nach unten = Übersicht schließen
-  if (Math.abs(dy) >= Math.max(50, bildH * 0.08) && Math.abs(dy) > 1.2 * Math.abs(dx)) return dy < 0 ? uebersichtAuf() : uebersichtZu(true);
-  if (uebersichtOffen) return;
-  if (Math.abs(dx) >= Math.max(50, bildB * 0.05) && Math.abs(dx) > 1.2 * Math.abs(dy)) wischen(dx < 0 ? 1 : -1);
+  const [dx, dy] = bildAchsen(x - s.x, y - s.y);
+  const dreh = $("#dreh"), bildB = dreh.clientWidth, bildH = dreh.clientHeight;
+  const was = (() => {
+    if (Math.hypot(dx, dy) < 30) {
+      if (dauer > 1000) return "langes Drücken (nichts)";
+      if (uebersichtOffen) return "Tippen: " + antippen(ziel);
+      const jetzt = Date.now(), lt = letzterTipp;
+      letzterTipp = { t: jetzt, x, y };
+      if (lt && jetzt - lt.t < 500 && Math.hypot(x - lt.x, y - lt.y) < 100) { letzterTipp = null; return "Doppeltipp: Übersicht " + uebersichtAuf(); }
+      return "Tippen";
+    }
+    if (s.gescrollt) return "geblättert";
+    if (dauer > 2500) return "zu langsam (nichts)";
+    if (Math.abs(dy) >= Math.max(50, bildH * 0.08) && Math.abs(dy) > 1.2 * Math.abs(dx)) {
+      if (dy < 0) return uebersichtOffen ? "nach oben (Übersicht schon offen)" : "nach oben: Übersicht " + uebersichtAuf();
+      if (!uebersichtOffen) return "nach unten (nichts)";
+      uebersichtZu(true); return "nach unten: Übersicht geschlossen";
+    }
+    if (Math.abs(dx) >= Math.max(50, bildB * 0.05) && Math.abs(dx) > 1.2 * Math.abs(dy)) return (dx < 0 ? "nach links: " : "nach rechts: ") + wischen(dx < 0 ? 1 : -1);
+    return "zu kurz oder unklar (nichts)";
+  })();
+  gesteMelden(`Geste ${was} · ${quelle === "p" ? "Zeiger" : "Touch"}${abgebrochen ? " (vom System abgebrochen)" : ""} · dx ${Math.round(dx)}, dy ${Math.round(dy)} · ${dauer} ms`);
 }
-addEventListener("pointerdown", (e) => { if (e.isPrimary !== false) gesteStart(e.clientX, e.clientY, "p"); });
+addEventListener("pointerdown", (e) => { if (e.isPrimary !== false) gesteStart(e.clientX, e.clientY, "p", e.target); });
 addEventListener("pointermove", (e) => { if (e.isPrimary !== false) gesteBewegt(e.clientX, e.clientY, "p"); });
 addEventListener("pointerup", (e) => { if (e.isPrimary !== false) gesteEnde(e.clientX, e.clientY, "p", e.target); });
 addEventListener("pointercancel", (e) => {
@@ -435,7 +519,7 @@ let fingerAuf = false;
 addEventListener("touchstart", () => { fingerAuf = true; }, { passive: true, capture: true });
 addEventListener("touchend", (e) => { fingerAuf = e.touches.length > 0; }, { passive: true, capture: true });
 addEventListener("touchcancel", () => { fingerAuf = false; }, { passive: true, capture: true });
-addEventListener("touchstart", (e) => { const f = finger(e); if (f && e.touches.length === 1) gesteStart(f.clientX, f.clientY, "t"); }, { passive: true });
+addEventListener("touchstart", (e) => { const f = finger(e); if (f && e.touches.length === 1) gesteStart(f.clientX, f.clientY, "t", e.target); }, { passive: true });
 addEventListener("touchmove", (e) => { const f = finger(e); if (f) gesteBewegt(f.clientX, f.clientY, "t"); }, { passive: true });
 addEventListener("touchend", (e) => { const f = finger(e); if (f) gesteEnde(f.clientX, f.clientY, "t", e.target); }, { passive: true });
 addEventListener("touchcancel", () => gesteEnde(null, null, "t", null), { passive: true });

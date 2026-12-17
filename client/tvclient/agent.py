@@ -606,7 +606,7 @@ def bauen(ag):
             d = self.body()
             if pfad == "/api/anzeige/fehler" and self.lokal():
                 art, text = str(d.get("art") or "")[:20], str(d.get("text") or "")[:600]
-                if art in ("start", "zustand"):
+                if art in ("start", "zustand", "geste"):
                     log.info("Abspielseite: %s", text)
                 else:
                     log.warning("Abspielseite (%s): %s", art, text)
