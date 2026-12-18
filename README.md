@@ -276,6 +276,10 @@ Jede Berührung zeigt kurz einen hellen Kreis: So sieht man sofort, ob der Finge
 Bildschirmmitte wischen, denn Wischen vom Rand nutzt Windows selbst. Jede Geste steht mit ihrem Ergebnis im Protokoll
 des Bildschirms (`bildschirm.log`, auch in der Diagnose-Datei).
 
+Bleibt etwas länger als 2 Sekunden fast unbewegt auf dem Glas liegen (z. B. ein Tropfen), zählt die nächste
+echte Berührung trotzdem. Das steht als „Hängender Kontakt übergangen“ im Protokoll. Reagiert der Bildschirm
+dennoch nicht, hilft es, die Glasfläche trocken abzuwischen.
+
 ## Die Reiter
 
 | Reiter | Inhalt |

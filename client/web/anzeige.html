@@ -457,17 +457,26 @@ function tupfer(x, y) {
    beim Loslassen ODER wenn Browser/System die Geste abbrechen (pointercancel, z. B. Randgesten unter
    Windows) – dann mit der letzten bekannten Position. Touch-Ereignisse dienen als Ersatz, falls ein
    Browser keine Pointer-Ereignisse für den Finger liefert; jede Geste zählt nur einmal.
-   In der Übersicht blättert senkrechtes Wischen (selbst gerechnet, damit es auch gedreht stimmt). */
-function gesteStart(x, y, quelle, ziel) {
-  if (wischStart && wischStart.quelle !== quelle && Date.now() - wischStart.t < 1500) return;   // läuft schon über die andere Quelle
+   In der Übersicht blättert senkrechtes Wischen (selbst gerechnet, damit es auch gedreht stimmt).
+   Jede Geste gehört zu genau einem Kontakt (id). Bleibt ein Kontakt länger als 2 s fast unbewegt liegen
+   (z. B. ein Tropfen auf dem Glas) und kommt eine neue Berührung, zählt ab dann die neue. */
+const passt = (s, quelle, id) => s && s.quelle === quelle && (s.id == null || id == null || s.id === id);
+function gesteStart(x, y, quelle, ziel, id) {
+  const s = wischStart;
+  if (s && s.quelle !== quelle && Date.now() - s.t < 1500) return;   // läuft schon über die andere Quelle
+  if (s && s.quelle === quelle && s.id != null && s.id !== id) {      // ein zweiter Kontakt, während einer liegt
+    const liegt = Date.now() - s.t, weg = Math.hypot(s.lx - s.x, s.ly - s.y);
+    if (liegt < 2000 || weg >= 30) return;                             // echter Finger in Bewegung: zweiten übergehen
+    gesteMelden(`Hängender Kontakt übergangen (liegt seit ${Math.round(liegt / 1000)} s fast unbewegt, z. B. Tropfen) · ${quelle === "p" ? "Zeiger" : "Touch"}`);
+  }
   const imGitter = uebersichtOffen && !!(ziel && ziel.closest && ziel.closest("#ue-gitter"));
-  wischStart = { x, y, lx: x, ly: y, t: Date.now(), quelle, gitter: imGitter, oben: $("#ue-gitter").scrollTop <= 0, gescrollt: false };
+  wischStart = { x, y, lx: x, ly: y, t: Date.now(), quelle, id, gitter: imGitter, oben: $("#ue-gitter").scrollTop <= 0, gescrollt: false };
   tupfer(x, y);
   if (uebersichtOffen) uebersichtWecker();
 }
-function gesteBewegt(x, y, quelle) {
+function gesteBewegt(x, y, quelle, id) {
   const s = wischStart;
-  if (!s || s.quelle !== quelle) return;
+  if (!passt(s, quelle, id)) return;
   if (s.gitter && uebersichtOffen) {
     const dy = bildAchsen(x - s.lx, y - s.ly)[1], g = $("#ue-gitter"), vorher = g.scrollTop;
     g.scrollTop = vorher - dy;
@@ -475,9 +484,9 @@ function gesteBewegt(x, y, quelle) {
   }
   s.lx = x; s.ly = y;
 }
-function gesteEnde(x, y, quelle, ziel) {
+function gesteEnde(x, y, quelle, ziel, id) {
   const s = wischStart;
-  if (!s || s.quelle !== quelle) return;
+  if (!passt(s, quelle, id)) return;
   wischStart = null;
   const abgebrochen = x == null;
   if (abgebrochen) { x = s.lx; y = s.ly; }
@@ -505,23 +514,28 @@ function gesteEnde(x, y, quelle, ziel) {
   })();
   gesteMelden(`Geste ${was} · ${quelle === "p" ? "Zeiger" : "Touch"}${abgebrochen ? " (vom System abgebrochen)" : ""} · dx ${Math.round(dx)}, dy ${Math.round(dy)} · ${dauer} ms`);
 }
-addEventListener("pointerdown", (e) => { if (e.isPrimary !== false) gesteStart(e.clientX, e.clientY, "p", e.target); });
-addEventListener("pointermove", (e) => { if (e.isPrimary !== false) gesteBewegt(e.clientX, e.clientY, "p"); });
-addEventListener("pointerup", (e) => { if (e.isPrimary !== false) gesteEnde(e.clientX, e.clientY, "p", e.target); });
+addEventListener("pointerdown", (e) => gesteStart(e.clientX, e.clientY, "p", e.target, e.pointerId));
+addEventListener("pointermove", (e) => gesteBewegt(e.clientX, e.clientY, "p", e.pointerId));
+addEventListener("pointerup", (e) => gesteEnde(e.clientX, e.clientY, "p", e.target, e.pointerId));
 addEventListener("pointercancel", (e) => {
-  if (e.isPrimary === false) return;
+  if (!passt(wischStart, "p", e.pointerId)) return;
   // liefert der Browser für den Finger noch Touch-Ereignisse, wertet die die Geste zu Ende aus
-  if (fingerAuf && wischStart && wischStart.quelle === "p") wischStart.quelle = "t";
-  else gesteEnde(null, null, "p", null);
+  // (welcher Touch-Kontakt das ist, ist unbekannt – der nächste, der sich rührt)
+  if (fingerAuf) { wischStart.quelle = "t"; wischStart.id = null; }
+  else gesteEnde(null, null, "p", null, e.pointerId);
 });
-const finger = (e) => (e.changedTouches && e.changedTouches[0]) || null;
+/* Touch-Kontakt dieser Geste (oder, wenn noch keiner feststeht, der erste geänderte) */
+const finger = (e) => {
+  const l = Array.from(e.changedTouches || []), s = wischStart;
+  return (s && s.quelle === "t" && s.id != null && l.find((t) => t.identifier === s.id)) || l[0] || null;
+};
 let fingerAuf = false;
 addEventListener("touchstart", () => { fingerAuf = true; }, { passive: true, capture: true });
 addEventListener("touchend", (e) => { fingerAuf = e.touches.length > 0; }, { passive: true, capture: true });
 addEventListener("touchcancel", () => { fingerAuf = false; }, { passive: true, capture: true });
-addEventListener("touchstart", (e) => { const f = finger(e); if (f && e.touches.length === 1) gesteStart(f.clientX, f.clientY, "t", e.target); }, { passive: true });
-addEventListener("touchmove", (e) => { const f = finger(e); if (f) gesteBewegt(f.clientX, f.clientY, "t"); }, { passive: true });
-addEventListener("touchend", (e) => { const f = finger(e); if (f) gesteEnde(f.clientX, f.clientY, "t", e.target); }, { passive: true });
+addEventListener("touchstart", (e) => { const t = e.changedTouches && e.changedTouches[0]; if (t) gesteStart(t.clientX, t.clientY, "t", e.target, t.identifier); }, { passive: true });
+addEventListener("touchmove", (e) => { const f = finger(e); if (f) { if (wischStart && wischStart.quelle === "t" && wischStart.id == null) wischStart.id = f.identifier; gesteBewegt(f.clientX, f.clientY, "t", f.identifier); } }, { passive: true });
+addEventListener("touchend", (e) => { const f = finger(e); if (f) gesteEnde(f.clientX, f.clientY, "t", e.target, f.identifier); }, { passive: true });
 addEventListener("touchcancel", () => gesteEnde(null, null, "t", null), { passive: true });
 function planeWeiter(e, videos, einzig) {
   clearTimeout(uhr);
