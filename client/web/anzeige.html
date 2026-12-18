@@ -299,7 +299,8 @@ function weiter() {
   ebene = 1 - ebene;
   ziel.innerHTML = "";
   ziel.dataset.s = schluessel;
-  ziel.style.zIndex = ++stapel;
+  // neue Ebene liegt über der alten – fest 2 und 1, damit sie nie über Übersicht/Hinweise wächst
+  ziel.style.zIndex = 2; alt.style.zIndex = 1;
   const b = D.bauen(e.layout, W, H, medienUrl, { ton: plan.ton, schleife: !e.video_ende });
   b.dataset.w = W; b.dataset.h = H;
   ziel.appendChild(b); D.einpassen(b, ziel, W, H);
@@ -324,7 +325,6 @@ function weiter() {
     planeWeiter(e, videos, folge.length === 1 && !videos.length && k.endlos !== false);
   });
 }
-let stapel = 1;
 
 /* Touchscreen: nach links wischen = nächstes Layout, nach rechts wischen = voriges.
    Danach läuft alles mit der normalen Anzeigedauer weiter. Hängt der Fernseher hochkant und wird
