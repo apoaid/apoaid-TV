@@ -44,6 +44,8 @@ STANDARD = {
         "senden_stuendlich": True,
         "standard_dauer": 10,
         "hostname": "tv",                        # erreichbar als http://tv.local
+        "uhr_einblenden": True,                  # Uhrzeit sekundengenau unten rechts einblenden …
+        "uhr_von": "19:57", "uhr_bis": "20:10",  # … in diesem Zeitfenster (z. B. rund um Ladenschluss)
     },
     "passwort": {"hash": "", "salz": ""},
     "medien": {},       # id -> Medium

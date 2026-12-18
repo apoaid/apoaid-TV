@@ -100,6 +100,11 @@
              color: #fff; font-size: 14vh; font-weight: 800; text-align: center; z-index: 50; padding: 5vw; }
   #overlay small { display: block; font-size: 4vh; font-weight: 400; margin-top: 3vh; }
   #punkt { position: absolute; right: 1.2vh; bottom: 1.2vh; width: 1.4vh; height: 1.4vh; border-radius: 50%; background: #c8102e; display: none; z-index: 40; box-shadow: 0 0 0 .3vh rgba(255,255,255,.6); }
+  /* Uhrzeit sekundengenau unten rechts (Zeitfenster aus den Einstellungen, z. B. rund um Ladenschluss) */
+  #ecken-uhr { position: absolute; right: 1.6vmin; bottom: 1.6vmin; z-index: 70; display: none; pointer-events: none;
+               font-size: 3.4vmin; font-weight: 600; font-variant-numeric: tabular-nums; color: #fff; line-height: 1;
+               background: rgba(0,0,0,.55); padding: .7vmin 1.3vmin; border-radius: 1vmin; }
+  #ecken-uhr.an { display: block; }
   #version { position: absolute; right: 2vw; bottom: 1.5vh; font-size: 1.8vh; color: #9a948b; }
 </style>
 </head>
@@ -145,6 +150,7 @@
   <div id="overlay"></div>
   <div id="punkt"></div>
   <div id="wisch"></div>
+  <div id="ecken-uhr"></div>
   <div id="uebersicht"><div class="kopf"><h2 id="ue-titel"></h2><div class="zu" id="ue-zu">✕</div></div><div class="tipp" id="ue-tipp"></div><div class="gitter" id="ue-gitter"></div></div>
 </div>
 <div id="version"></div>
@@ -262,6 +268,9 @@ function pruefeLaufend() {
   if (!passt || kennung !== folgeKennung) { aktuell = null; weiter(); }
 }
 
+let aufbauNr = 0;
+/* Übergang einer Ebene ohne Überblenden ausführen (sofort am Ziel) */
+function sofort(el, f) { el.style.transition = "none"; f(); void getComputedStyle(el).opacity; el.style.transition = ""; }
 function weiter() {
   clearTimeout(uhr);
   if (uebersichtOffen) uebersichtZu(false);
@@ -297,6 +306,13 @@ function weiter() {
   }
   const ziel = $(ebene ? "#ebene-a" : "#ebene-b"), alt = $(ebene ? "#ebene-b" : "#ebene-a");
   ebene = 1 - ebene;
+  // Wechsel kurz hintereinander (z. B. schnell gewischt): Die vorige Einblendung sofort fertig machen und die
+  // Zielebene sofort unsichtbar – sonst leert man das Bild unter einer erst halb eingeblendeten Ebene (= kurz schwarz).
+  // Ein noch ausstehendes Aufräumen der Zielebene gilt nicht mehr (es würde das neue Layout wieder leeren).
+  clearTimeout(ziel._weg);
+  sofort(alt, () => {});
+  sofort(ziel, () => ziel.classList.remove("an"));
+  ziel.querySelectorAll("video").forEach((v) => { v.pause(); v.removeAttribute("src"); v.load(); });
   ziel.innerHTML = "";
   ziel.dataset.s = schluessel;
   // neue Ebene liegt über der alten – fest 2 und 1, damit sie nie über Übersicht/Hinweise wächst
@@ -311,7 +327,9 @@ function weiter() {
   const bereit = Promise.all([...bilder.map((i) => i.decode().catch(() => {})),
     ...videos.map((v) => new Promise((r) => { if (v.readyState >= 3) r(); v.oncanplay = r; v.onerror = r; }))]);
   vorbereitung = true;
+  const nr = ++aufbauNr;
   Promise.race([bereit, new Promise((r) => setTimeout(r, 3000))]).then(() => {
+    if (nr !== aufbauNr) return;   // inzwischen kam schon ein neueres Layout
     vorbereitung = false;
     if (wischWartet) { const g = wischWartet; wischWartet = null; setTimeout(g, 0); }   // Geste kam während des Ladens
     seite(null);
@@ -319,7 +337,7 @@ function weiter() {
     D.kollageStarten(b, e.layout);   // Fotokollage: Fotos wechseln (hört mit der Ebene von selbst auf)
     // neue Ebene liegt oben und blendet ein; die alte bleibt darunter sichtbar, bis das fertig ist
     ziel.classList.add("an");
-    setTimeout(() => { alt.classList.remove("an"); alt.querySelectorAll("video").forEach((v) => { v.pause(); v.removeAttribute("src"); v.load(); }); alt.innerHTML = ""; alt.dataset.s = ""; }, 800);
+    alt._weg = setTimeout(() => { alt.classList.remove("an"); alt.querySelectorAll("video").forEach((v) => { v.pause(); v.removeAttribute("src"); v.load(); }); alt.innerHTML = ""; alt.dataset.s = ""; }, 800);
     laeuft = { kampagne: k.name, layout: e.layout.name };
     meldeSpielt(laeuft);
     planeWeiter(e, videos, folge.length === 1 && !videos.length && k.endlos !== false);
@@ -573,6 +591,17 @@ setInterval(() => {
   $("#uhr").textContent = t.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
   $("#datum").textContent = t.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
 }, 1000);
+/* Uhr in der Ecke: im Zeitfenster plan.uhr {von, bis} (auch über Mitternacht), Serverzeit */
+const minuten = (s) => { const m = /^(\d{1,2}):(\d{2})$/.exec(s || ""); return m ? +m[1] * 60 + +m[2] : null; };
+function eckenUhr() {
+  const el = $("#ecken-uhr"), u = plan && plan.uhr, t = jetzt();
+  const von = u && minuten(u.von), bis = u && minuten(u.bis), m = t.getHours() * 60 + t.getMinutes();
+  const an = von != null && bis != null && (von <= bis ? m >= von && m < bis : m >= von || m < bis);
+  el.classList.toggle("an", an);
+  if (an) el.textContent = t.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  setTimeout(eckenUhr, 1000 - (t.getTime() % 1000) + 5);   // genau zum Sekundenwechsel
+}
+eckenUhr();
 window.__spieler = () => ({ laeuft, plan });   // für automatische Tests
 // Zustandsbericht fürs Protokoll: 20 s nach dem Start und danach jede Stunde (was ist zu sehen?)
 function zustandsBericht() {

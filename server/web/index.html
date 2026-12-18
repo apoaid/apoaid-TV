@@ -555,6 +555,12 @@
     <p class="hinweis">Ohne Standardbild zeigt der Fernseher das ApoAid-Logo mit Uhrzeit und Datum.</p>
     <label>Standard-Anzeigedauer je Layout (Sekunden)</label>
     <input type="number" id="ein-dauer" min="1" style="width:120px">
+    <h2 style="margin-top:22px">Uhrzeit einblenden</h2>
+    <label class="haken"><input type="checkbox" id="ein-uhr"> Uhrzeit sekundengenau unten rechts einblenden</label>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <span>von</span><input type="time" id="ein-uhr-von" style="width:120px"><span>bis</span><input type="time" id="ein-uhr-bis" style="width:120px"><span>Uhr</span>
+    </div>
+    <p class="hinweis">Zum Beispiel rund um den Ladenschluss. Die Zeit kommt vom Server, auf allen Bildschirmen gleich.</p>
     <h2 style="margin-top:22px">Senden</h2>
     <label class="haken"><input type="checkbox" id="ein-stuendlich"> Änderungen jede volle Stunde automatisch an die Bildschirme senden</label>
     <p class="hinweis">Sofort senden geht jederzeit im Reiter „Kampagne“.</p>
