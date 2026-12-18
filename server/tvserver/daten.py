@@ -46,6 +46,7 @@ STANDARD = {
         "hostname": "tv",                        # erreichbar als http://tv.local
         "uhr_einblenden": True,                  # Uhrzeit sekundengenau unten rechts einblenden …
         "uhr_von": "19:57", "uhr_bis": "20:10",  # … in diesem Zeitfenster (z. B. rund um Ladenschluss)
+        "uebersicht_sek": 45,                    # Touchscreen-Übersicht schließt nach so vielen Sekunden ohne Berührung
     },
     "passwort": {"hash": "", "salz": ""},
     "medien": {},       # id -> Medium

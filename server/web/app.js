@@ -1304,6 +1304,7 @@ function einstellungen() {
   bildWahl("#ein-std-quer", "Standardbild für Querformat wählen");
   bildWahl("#ein-std-hoch", "Standardbild für Hochformat wählen");
   $("#ein-stuendlich").checked = !!e.senden_stuendlich; $("#ein-titel").value = e.titel; $("#ein-host").value = e.hostname;
+  $("#ein-ue-sek").value = e.uebersicht_sek || 45;
   $("#ein-uhr").checked = e.uhr_einblenden !== false; $("#ein-uhr-von").value = e.uhr_von || "19:57"; $("#ein-uhr-bis").value = e.uhr_bis || "20:10";
   $("#ueber").innerHTML = `<dl style="display:grid;grid-template-columns:auto 1fr;gap:3px 14px;font-size:14px;margin:0">
     <dt class="hinweis">Version</dt><dd style="margin:0">${esc(A.version)}</dd>
@@ -1329,6 +1330,7 @@ $("#ein-speichern").onclick = async () => {
   const d = { breite: b, hoehe: h, ausrichtung: ($("#ein-ausr button.an") || {}).dataset?.w || "quer", hd_fassung: $("#ein-hd").checked,
               standard_dauer: +$("#ein-dauer").value || 10, senden_stuendlich: $("#ein-stuendlich").checked, titel: $("#ein-titel").value || "ApoAid TV",
               hostname: $("#ein-host").value || "tv",
+              uebersicht_sek: +$("#ein-ue-sek").value || 45,
               uhr_einblenden: $("#ein-uhr").checked, uhr_von: $("#ein-uhr-von").value || "19:57", uhr_bis: $("#ein-uhr-bis").value || "20:10",
               standardbild_quer: $("#ein-std-quer").value, standardbild_hoch: $("#ein-std-hoch").value };
   try {

@@ -376,7 +376,10 @@ function wischen(richtung) {
   return "Layout " + (jetztIdx + 1) + " von " + folge.length;
 }
 let uebersichtOffen = false, uebersichtUhr = null;
-function uebersichtWecker() { clearTimeout(uebersichtUhr); uebersichtUhr = setTimeout(() => uebersichtZu(true), 45000); }
+function uebersichtWecker() {   // schließt nach … Sekunden ohne Berührung (Einstellungen, Standard 45)
+  const sek = Math.max(5, +(plan && plan.uebersicht_sek) || 45);
+  clearTimeout(uebersichtUhr); uebersichtUhr = setTimeout(() => uebersichtZu(true), sek * 1000);
+}
 function uebersichtZu(neustarten) {
   if (!uebersichtOffen) return;
   uebersichtOffen = false; clearTimeout(uebersichtUhr);

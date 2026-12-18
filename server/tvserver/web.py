@@ -270,6 +270,7 @@ class App:
         p = {"leinwand": [lb, lh], "ausrichtung": ausrichtung, "standardbild": standard if standard in medien else "", "aufloesung": f"{max(lb, lh)}x{min(lb, lh)}",
              "ton": bool(k.get("ton")), "titel": e.get("titel"), "name": k["name"],
              "uhr": {"von": e.get("uhr_von") or "19:57", "bis": e.get("uhr_bis") or "20:10"} if e.get("uhr_einblenden", True) else None,
+             "uebersicht_sek": int(e.get("uebersicht_sek") or 45),
              "kampagnen": kampagnen, "medien": medien}
         p["stand"] = hashlib.sha1(json.dumps(p, sort_keys=True).encode()).hexdigest()[:16]
         return p
@@ -757,11 +758,11 @@ def bauen(app):
             if pfad == "/api/einstellungen":
                 e = a.d["einstellungen"]
                 vorher = (e["breite"], e["hoehe"], e["ausrichtung"], e.get("hd_fassung"))
-                uhr_vorher = (e.get("uhr_einblenden", True), e.get("uhr_von"), e.get("uhr_bis"))
+                uhr_vorher = (e.get("uhr_einblenden", True), e.get("uhr_von"), e.get("uhr_bis"), e.get("uebersicht_sek"))
                 for feld, typ in (("titel", str), ("breite", int), ("hoehe", int), ("ausrichtung", str),
                                   ("hd_fassung", bool), ("senden_stuendlich", bool), ("standard_dauer", int),
                                   ("hostname", str), ("standardbild_quer", str), ("standardbild_hoch", str),
-                                  ("uhr_einblenden", bool), ("uhr_von", str), ("uhr_bis", str)):
+                                  ("uhr_einblenden", bool), ("uhr_von", str), ("uhr_bis", str), ("uebersicht_sek", int)):
                     if feld in d:
                         e[feld] = typ(d[feld])
                 if e["ausrichtung"] not in ("quer", "hoch"):
@@ -769,6 +770,7 @@ def bauen(app):
                 e["breite"] = max(320, min(7680, e["breite"]))
                 e["hoehe"] = max(240, min(4320, e["hoehe"]))
                 e["hostname"] = re.sub(r"[^a-z0-9-]", "", e["hostname"].lower()) or "tv"
+                e["uebersicht_sek"] = max(5, min(600, int(e.get("uebersicht_sek") or 45)))
                 for f, std in (("uhr_von", "19:57"), ("uhr_bis", "20:10")):
                     m = re.fullmatch(r"(\d{1,2}):(\d{2})", str(e.get(f) or "").strip())
                     e[f] = f"{int(m[1]):02d}:{m[2]}" if m and int(m[1]) < 24 and int(m[2]) < 60 else std
@@ -777,7 +779,7 @@ def bauen(app):
                         e[f] = ""
                 a.speichern()
                 if any(f in d for f in ("standardbild_quer", "standardbild_hoch")) or \
-                        uhr_vorher != (e.get("uhr_einblenden", True), e.get("uhr_von"), e.get("uhr_bis")):
+                        uhr_vorher != (e.get("uhr_einblenden", True), e.get("uhr_von"), e.get("uhr_bis"), e.get("uebersicht_sek")):
                     for kid in list(a.d["klienten"]):
                         app.befehl(kid, "abgleich")
                 geaendert = vorher != (e["breite"], e["hoehe"], e["ausrichtung"], e.get("hd_fassung"))
