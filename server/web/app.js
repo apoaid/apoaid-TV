@@ -1305,6 +1305,8 @@ function einstellungen() {
   bildWahl("#ein-std-hoch", "Standardbild für Hochformat wählen");
   $("#ein-stuendlich").checked = !!e.senden_stuendlich; $("#ein-titel").value = e.titel; $("#ein-host").value = e.hostname;
   $("#ein-ue-sek").value = e.uebersicht_sek || 45;
+  E_BEDARF = JSON.parse(JSON.stringify(e.bedarf || []));
+  bedarfZeichnen();
   $("#ein-uhr").checked = e.uhr_einblenden !== false; $("#ein-uhr-von").value = e.uhr_von || "19:57"; $("#ein-uhr-bis").value = e.uhr_bis || "20:10";
   $("#ueber").innerHTML = `<dl style="display:grid;grid-template-columns:auto 1fr;gap:3px 14px;font-size:14px;margin:0">
     <dt class="hinweis">Version</dt><dd style="margin:0">${esc(A.version)}</dd>
@@ -1315,6 +1317,37 @@ function einstellungen() {
   einstAufloesungWarnung();
   bkFuellen();
 }
+/* Layouts auf Abruf: Liste mit Dauer, Reihenfolge (↑) und Entfernen; gespeichert wird mit „Speichern“ */
+let E_BEDARF = [];
+function bedarfZeichnen() {
+  const box = $("#ein-bedarf");
+  box.innerHTML = E_BEDARF.map((x, i) => {
+    const l = A.layouts[x.layout], vid = layoutHatVideo(l);
+    const hoch = l && (l.format || A.einstellungen.ausrichtung) === "hoch";
+    return `<div class="bz" data-i="${i}"><div class="bild ${hoch ? "hoch" : ""}"></div>
+      <div>${l ? esc(l.name) : '<span class="hinweis">(Layout gelöscht)</span>'}</div>
+      <label class="haken" style="margin:0" ${vid ? "" : "hidden"}><input type="checkbox" data-ve ${x.video_ende ? "checked" : ""}> bis Videoende</label>
+      <span style="white-space:nowrap"><input type="number" min="1" max="3600" data-d value="${x.dauer}" ${x.video_ende && vid ? "disabled" : ""}> Sekunden</span>
+      <span style="white-space:nowrap"><button class="klein" data-hoch title="nach oben" ${i ? "" : "disabled"}>↑</button> <button class="klein" data-weg title="entfernen">✕</button></span></div>`;
+  }).join("");
+  $$(".bz", box).forEach((z) => {
+    const i = +z.dataset.i, x = E_BEDARF[i], l = A.layouts[x.layout];
+    if (l) { const m = $(".bild", z), [W, H] = layLeinwand(l), b = D.bauen(l, W, H, medienUrl, { editor: true }); m.appendChild(b); D.einpassen(b, m, W, H); }
+    $("[data-d]", z).oninput = (ev) => { x.dauer = Math.max(1, +ev.target.value || 1); };
+    $("[data-ve]", z).onchange = (ev) => { x.video_ende = ev.target.checked; bedarfZeichnen(); };
+    $("[data-hoch]", z).onclick = () => { E_BEDARF.splice(i - 1, 0, E_BEDARF.splice(i, 1)[0]); bedarfZeichnen(); };
+    $("[data-weg]", z).onclick = () => { E_BEDARF.splice(i, 1); bedarfZeichnen(); };
+  });
+  const frei = Object.values(A.layouts).filter((l) => !E_BEDARF.some((x) => x.layout === l.id)).sort((a, b) => a.name.localeCompare(b.name, "de"));
+  $("#ein-bedarf-wahl").innerHTML = frei.length ? frei.map((l) => `<option value="${l.id}">${esc(l.name)}</option>`).join("") : "<option value=''>– alle Layouts sind schon drin –</option>";
+  $("#ein-bedarf-dazu").disabled = !frei.length;
+}
+$("#ein-bedarf-dazu").onclick = () => {
+  const l = A.layouts[$("#ein-bedarf-wahl").value]; if (!l) return;
+  const vid = layoutHatVideo(l);
+  E_BEDARF.push({ layout: l.id, dauer: vid ? Math.ceil(layoutVideoDauer(l)) || 30 : 30, video_ende: vid });
+  bedarfZeichnen();
+};
 function einstAufloesungWarnung() {
   let [b, h] = $("#ein-aufl").value === "eigen" ? [+$("#ein-b").value, +$("#ein-h").value] : $("#ein-aufl").value.split("x").map(Number);
   const betroffen = Object.values(A.klienten).filter((k) => !k.aufloesung).map((k) => { const w = aufloesungWarnung(Object.assign({}, k, { aufloesung: b + "x" + h })); return w && !w.startsWith("~") ? k.name : null; }).filter(Boolean);
@@ -1330,7 +1363,7 @@ $("#ein-speichern").onclick = async () => {
   const d = { breite: b, hoehe: h, ausrichtung: ($("#ein-ausr button.an") || {}).dataset?.w || "quer", hd_fassung: $("#ein-hd").checked,
               standard_dauer: +$("#ein-dauer").value || 10, senden_stuendlich: $("#ein-stuendlich").checked, titel: $("#ein-titel").value || "ApoAid TV",
               hostname: $("#ein-host").value || "tv",
-              uebersicht_sek: +$("#ein-ue-sek").value || 45,
+              uebersicht_sek: +$("#ein-ue-sek").value || 45, bedarf: E_BEDARF,
               uhr_einblenden: $("#ein-uhr").checked, uhr_von: $("#ein-uhr-von").value || "19:57", uhr_bis: $("#ein-uhr-bis").value || "20:10",
               standardbild_quer: $("#ein-std-quer").value, standardbild_hoch: $("#ein-std-hoch").value };
   try {

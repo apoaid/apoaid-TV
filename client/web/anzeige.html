@@ -62,6 +62,24 @@
   #uebersicht .kachel.jetzt .bild { outline: calc(var(--e) * .6) solid var(--rot); }
   #uebersicht .name { font-size: calc(var(--e) * 2.1); margin-top: calc(var(--e) * .8); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #uebersicht .kachel.jetzt .name::before { content: "▶ "; color: var(--rot); }
+  /* Ordner „Auf Abruf“ unten in der Übersicht – wie ein Ordner auf dem iPhone: kleine Vorschauen im Quadrat */
+  #uebersicht .dock { flex: none; display: none; flex-direction: column; align-items: center; padding: calc(var(--e) * 1.6) 0 calc(var(--e) * 2.6);
+                      border-top: 1px solid rgba(255,255,255,.14); }
+  #uebersicht .dock.an { display: flex; }
+  #uebersicht .ordner { width: calc(var(--e) * 16); height: calc(var(--e) * 16); border-radius: calc(var(--e) * 3.4); box-sizing: border-box;
+                        background: rgba(255,255,255,.2); padding: calc(var(--e) * 1.5); display: grid; gap: calc(var(--e) * .9);
+                        grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); box-shadow: 0 calc(var(--e) * .6) calc(var(--e) * 2) rgba(0,0,0,.35); }
+  #uebersicht .ordner.jetzt { outline: calc(var(--e) * .6) solid var(--rot); }
+  #uebersicht .mini { position: relative; overflow: hidden; border-radius: calc(var(--e) * .9); background: #000; }
+  #uebersicht .ordner-name { font-size: calc(var(--e) * 2.3); margin-top: calc(var(--e) * 1); font-weight: 600; }
+  #ue-ordner { position: absolute; inset: 0; z-index: 5; display: none; align-items: center; justify-content: center;
+               background: rgba(0,0,0,.6); -webkit-backdrop-filter: blur(calc(var(--e) * 1.6)); backdrop-filter: blur(calc(var(--e) * 1.6)); }
+  #ue-ordner.an { display: flex; animation: ordner-auf .28s cubic-bezier(.2,.8,.3,1); }
+  @keyframes ordner-auf { from { transform: scale(.15); opacity: 0; } to { transform: none; opacity: 1; } }
+  #ue-ordner .feld { width: 86%; max-height: 82%; display: flex; flex-direction: column; box-sizing: border-box;
+                     padding: calc(var(--e) * 3) calc(var(--e) * 3) 0; border-radius: calc(var(--e) * 5); background: rgba(52,52,54,.95); box-shadow: 0 calc(var(--e) * 1) calc(var(--e) * 4) rgba(0,0,0,.5); }
+  #ue-ordner h3 { margin: 0 0 calc(var(--e) * 2.4); text-align: center; font-size: calc(var(--e) * 4.4); font-weight: 700; }
+  #ue-ordner .gitter { padding-bottom: calc(var(--e) * 3); }
   /* Rückmeldung bei jeder Berührung: man sieht sofort, ob der Finger ankommt */
   .tupfer { position: fixed; width: 9vmin; height: 9vmin; margin: -4.5vmin 0 0 -4.5vmin; border-radius: 50%; pointer-events: none; z-index: 200;
             background: rgba(255,255,255,.28); border: .35vmin solid rgba(255,255,255,.75); animation: tupf .55s ease-out forwards; }
@@ -151,7 +169,9 @@
   <div id="punkt"></div>
   <div id="wisch"></div>
   <div id="ecken-uhr"></div>
-  <div id="uebersicht"><div class="kopf"><h2 id="ue-titel"></h2><div class="zu" id="ue-zu">✕</div></div><div class="tipp" id="ue-tipp"></div><div class="gitter" id="ue-gitter"></div></div>
+  <div id="uebersicht"><div class="kopf"><h2 id="ue-titel"></h2><div class="zu" id="ue-zu">✕</div></div><div class="tipp" id="ue-tipp"></div><div class="gitter" id="ue-gitter"></div>
+    <div class="dock" id="ue-dock"><div class="ordner" id="ue-ordner-symbol"></div><div class="ordner-name" id="ue-ordner-name"></div></div>
+    <div id="ue-ordner"><div class="feld"><h3 id="ue-ordner-titel"></h3><div class="gitter" id="ue-og"></div></div></div></div>
 </div>
 <div id="version"></div>
 
@@ -261,6 +281,7 @@ let aktuell = null, folgeKennung = "";
 /* Läuft noch das Richtige? (Kampagne gelöscht/geändert, Zeitfenster vorbei, wichtigere beginnt) */
 function pruefeLaufend() {
   if (!plan || vorbereitung || !aktuell) return;
+  if (aktuell.k.id === ABRUF) return;   // ein abgerufenes Layout läuft seine Zeit zu Ende, danach geht es normal weiter
   const folge = aktiveFolge();
   const kennung = folge.map((x) => x.k.id).filter((v, i, a) => a.indexOf(v) === i).join(",");
   const moeglich = folge.length ? folge : standardFolge();
@@ -293,16 +314,19 @@ function weiter() {
   idx = (idx + 1) % folge.length;
   const { k, e } = folge[idx];
   aktuell = { k, e };
+  zeigen(k, e, plan.stand + "|" + k.id + "|" + idx + "|" + JSON.stringify(e.layout), folge.length === 1);
+}
+/* Ein Layout aufbauen und einblenden; allein = es ist das einzige der Folge */
+function zeigen(k, e, schluessel, allein) {
   const [W, H] = D.leinwandFuer(e.layout, plan.leinwand[0], plan.leinwand[1]);
   // Dasselbe Layout noch einmal (z. B. nur eine Kampagne mit einem Video): nicht neu aufbauen,
   // sonst blitzt beim Wechsel kurz Schwarz auf – Video einfach von vorn starten.
-  const schluessel = plan.stand + "|" + k.id + "|" + idx + "|" + JSON.stringify(e.layout);
   const an = document.querySelector(".ebene.an");
   if (an && an.dataset.s === schluessel && laeuft) {
     const vs = Array.from(an.querySelectorAll("video"));
     // Kollage: läuft einfach weiter (ihr Video wiederholt sich nahtlos von selbst)
     if (!e.layout.kollage) vs.forEach((v) => { v.currentTime = 0; v.play().catch(() => {}); });
-    return planeWeiter(e, vs, folge.length === 1 && !vs.length && k.endlos !== false);
+    return planeWeiter(e, vs, allein && !vs.length && k.endlos !== false);
   }
   const ziel = $(ebene ? "#ebene-a" : "#ebene-b"), alt = $(ebene ? "#ebene-b" : "#ebene-a");
   ebene = 1 - ebene;
@@ -340,7 +364,7 @@ function weiter() {
     alt._weg = setTimeout(() => { alt.classList.remove("an"); alt.querySelectorAll("video").forEach((v) => { v.pause(); v.removeAttribute("src"); v.load(); }); alt.innerHTML = ""; alt.dataset.s = ""; }, 800);
     laeuft = { kampagne: k.name, layout: e.layout.name };
     meldeSpielt(laeuft);
-    planeWeiter(e, videos, folge.length === 1 && !videos.length && k.endlos !== false);
+    planeWeiter(e, videos, allein && !videos.length && k.endlos !== false);
   });
 }
 
@@ -385,7 +409,8 @@ function uebersichtZu(neustarten) {
   uebersichtOffen = false; clearTimeout(uebersichtUhr);
   const u = $("#uebersicht");
   u.querySelectorAll("video").forEach((v) => { v.removeAttribute("src"); v.load(); });
-  u.classList.remove("an"); $("#ue-gitter").innerHTML = "";
+  u.classList.remove("an"); $("#ue-gitter").innerHTML = ""; $("#ue-og").innerHTML = ""; $("#ue-ordner-symbol").innerHTML = "";
+  $("#ue-ordner").classList.remove("an");
   if (neustarten && aktuell) {   // ohne Auswahl geschlossen: aktuelles Layout läuft mit voller Dauer weiter
     const vs = Array.from(document.querySelectorAll(".ebene.an video"));
     planeWeiter(aktuell.e, vs, false);
@@ -408,6 +433,9 @@ function uebersichtAuf() {
   const E = Math.min(dreh.clientWidth, dreh.clientHeight) / 100;
   u.style.setProperty("--e", E + "px");
   g.innerHTML = ""; g.scrollTop = 0;
+  const abruf = (plan.bedarf || []).length > 0;
+  $("#ue-dock").classList.toggle("an", abruf);
+  $("#ue-ordner").classList.remove("an");
   u.classList.add("an");
   const [W0, H0] = D.leinwandFuer(folge[0].e.layout, plan.leinwand[0], plan.leinwand[1]);
   const gb = g.clientWidth - 4, gh = g.clientHeight - E * 4.3, luecke = E * 2.4, zeile = E * 4;
@@ -435,7 +463,7 @@ function uebersichtAuf() {
                                         : "Antippen zeigt das Layout · nach unten wischen oder ✕ schließt";
   folge.slice(0, n).forEach((x, i) => {
     const kachel = document.createElement("div");
-    kachel.className = "kachel" + (i === idx ? " jetzt" : ""); kachel.dataset.i = i;
+    kachel.className = "kachel" + (i === idx && aktuell.k.id !== ABRUF ? " jetzt" : ""); kachel.dataset.i = i;
     kachel.innerHTML = `<div class="bild"></div><div class="name"></div>`;
     kachel.querySelector(".name").textContent = (i + 1) + ". " + (x.e.layout.name || "Layout") + (namen.length > 1 ? " – " + x.k.name : "");
     const rahmen = kachel.querySelector(".bild");
@@ -447,6 +475,7 @@ function uebersichtAuf() {
     b.querySelectorAll("video").forEach((v) => { v.muted = true; v.preload = "metadata"; if (v.src && !v.src.includes("#")) v.src += "#t=1"; });
     rahmen.appendChild(b); D.einpassen(b, rahmen, W, H);
   });
+  if (abruf) ordnerSymbol();
   const j = g.querySelector(".kachel.jetzt");   // das laufende Layout ins Bild holen
   if (j && blaettern) g.scrollTop = Math.max(0, j.offsetTop - g.offsetTop - luecke);
   uebersichtWecker();
@@ -454,13 +483,86 @@ function uebersichtAuf() {
 }
 function antippen(ziel) {
   if (ziel && ziel.closest && ziel.closest("#ue-zu")) { uebersichtZu(true); return "Übersicht geschlossen"; }
-  const k = ziel && ziel.closest ? ziel.closest("#uebersicht .kachel") : null;
+  if ($("#ue-ordner").classList.contains("an")) {
+    const ok = ziel && ziel.closest ? ziel.closest("#ue-og .kachel") : null;
+    if (ok) return abrufZeigen(+ok.dataset.a);
+    if (ziel && ziel.closest && ziel.closest("#ue-ordner .feld")) return "im Ordner neben die Vorschauen";
+    ordnerZu(); return "Ordner geschlossen";
+  }
+  if (ziel && ziel.closest && ziel.closest("#ue-dock")) return ordnerAuf();
+  const k = ziel && ziel.closest ? ziel.closest("#ue-gitter .kachel") : null;
   if (!k) return "neben die Vorschauen";
   const i = +k.dataset.i;
   uebersichtZu(false);
   idx = i - 1; aktuell = null;   // springen: kein „Durchlauf fertig“
   weiter();
   return "Layout " + (i + 1) + " gewählt";
+}
+/* ---------------- Layouts auf Abruf (Einstellungen): laufen nie von selbst, nur über den Ordner in der Übersicht */
+const ABRUF = "_abruf", ABRUF_NAME = "Auf Abruf";
+/* Vorschau so einpassen, dass sie den Rahmen ganz füllt (Rand wird abgeschnitten) – für die Quadrate im Ordnersymbol */
+function bedecken(b, rahmen, W, H) {
+  const rb = rahmen.clientWidth, rh = rahmen.clientHeight, f = Math.max(rb / W, rh / H);
+  b.style.transform = "scale(" + f + ")"; b.style.left = (rb - W * f) / 2 + "px"; b.style.top = (rh - H * f) / 2 + "px";
+}
+function vorschau(lay, rahmen, ganz) {
+  const [W, H] = D.leinwandFuer(lay, plan.leinwand[0], plan.leinwand[1]);
+  const b = D.bauen(lay, W, H, medienUrl, { editor: true });
+  b.querySelectorAll("video").forEach((v) => { v.muted = true; v.preload = "metadata"; if (v.src && !v.src.includes("#")) v.src += "#t=1"; });
+  rahmen.appendChild(b);
+  if (ganz) D.einpassen(b, rahmen, W, H); else bedecken(b, rahmen, W, H);
+}
+function ordnerSymbol() {
+  const sym = $("#ue-ordner-symbol"), liste = plan.bedarf || [];
+  $("#ue-ordner-name").textContent = ABRUF_NAME;
+  sym.innerHTML = ""; sym.classList.toggle("jetzt", !!(aktuell && aktuell.k.id === ABRUF));
+  liste.slice(0, 9).forEach((x) => { const m = document.createElement("div"); m.className = "mini"; sym.appendChild(m); vorschau(x.layout, m, false); });
+}
+function ordnerAuf() {
+  const liste = plan.bedarf || [];
+  if (!liste.length) return "Ordner ist leer";
+  const o = $("#ue-ordner"), og = $("#ue-og"), sym = $("#ue-ordner-symbol"), E = parseFloat($("#uebersicht").style.getPropertyValue("--e")) || 8;
+  $("#ue-ordner-titel").textContent = ABRUF_NAME;
+  og.innerHTML = ""; og.scrollTop = 0;
+  // der Ordner wächst aus seinem Symbol heraus
+  o.style.transformOrigin = (sym.offsetLeft + sym.offsetWidth / 2) + "px " + (sym.offsetTop + sym.offsetHeight / 2) + "px";
+  o.classList.add("an");
+  const [W0, H0] = D.leinwandFuer(liste[0].layout, plan.leinwand[0], plan.leinwand[1]);
+  const luecke = E * 2.4, zeile = E * 4, gb = og.clientWidth - 4, n = liste.length;
+  const sp = n === 1 ? 1 : n <= 4 ? 2 : 3;
+  let kb = (gb - (sp - 1) * luecke) / sp;
+  const maxH = $("#uebersicht").clientHeight * 0.82 - E * 12 - zeile;   // eine Vorschau nie höher als das Ordnerfeld
+  if (kb * H0 / W0 > maxH) kb = maxH * W0 / H0;
+  og.style.gridTemplateColumns = `repeat(${sp}, ${Math.floor(kb)}px)`;
+  liste.forEach((x, i) => {
+    const kachel = document.createElement("div");
+    const laeuftGerade = aktuell && aktuell.k.id === ABRUF && aktuell.e === x;
+    kachel.className = "kachel" + (laeuftGerade ? " jetzt" : ""); kachel.dataset.a = i;
+    kachel.innerHTML = `<div class="bild"></div><div class="name"></div>`;
+    kachel.querySelector(".name").textContent = x.layout.name || "Layout";
+    const rahmen = kachel.querySelector(".bild");
+    const [W, H] = D.leinwandFuer(x.layout, plan.leinwand[0], plan.leinwand[1]);
+    rahmen.style.width = Math.floor(kb) + "px"; rahmen.style.height = Math.floor(kb * H / W) + "px";
+    og.appendChild(kachel);
+    vorschau(x.layout, rahmen, true);
+  });
+  return "Ordner „" + ABRUF_NAME + "“ geöffnet (" + n + " Layouts)";
+}
+function ordnerZu() {
+  const o = $("#ue-ordner");
+  o.querySelectorAll("video").forEach((v) => { v.removeAttribute("src"); v.load(); });
+  o.classList.remove("an"); $("#ue-og").innerHTML = "";
+}
+/* Abgerufenes Layout zeigen. Danach kommt das Layout wieder, das gerade lief (von vorn). */
+function abrufZeigen(i) {
+  const e = (plan.bedarf || [])[i];
+  if (!e) return "Abruf-Layout fehlt";
+  uebersichtZu(false);
+  if (!(aktuell && aktuell.k.id === ABRUF) && idx >= 0) idx -= 1;
+  const k = { id: ABRUF, name: ABRUF_NAME, eintraege: [e] };
+  aktuell = { k, e };
+  zeigen(k, e, plan.stand + "|" + ABRUF + "|" + i + "|" + JSON.stringify(e.layout), false);
+  return "Abruf-Layout „" + (e.layout.name || "Layout") + "“ gewählt";
 }
 /* Bildschirm-Richtung -> Richtung im Bild (Fernseher hochkant, Darstellung gedreht) */
 function bildAchsen(dx, dy) {
@@ -490,8 +592,8 @@ function gesteStart(x, y, quelle, ziel, id) {
     if (liegt < 2000 || weg >= 30) return;                             // echter Finger in Bewegung: zweiten übergehen
     gesteMelden(`Hängender Kontakt übergangen (liegt seit ${Math.round(liegt / 1000)} s fast unbewegt, z. B. Tropfen) · ${quelle === "p" ? "Zeiger" : "Touch"}`);
   }
-  const imGitter = uebersichtOffen && !!(ziel && ziel.closest && ziel.closest("#ue-gitter"));
-  wischStart = { x, y, lx: x, ly: y, t: Date.now(), quelle, id, gitter: imGitter, oben: $("#ue-gitter").scrollTop <= 0, gescrollt: false };
+  const gitter = uebersichtOffen && ziel && ziel.closest ? ziel.closest("#ue-gitter, #ue-og") : null;
+  wischStart = { x, y, lx: x, ly: y, t: Date.now(), quelle, id, gitter, gescrollt: false };
   tupfer(x, y);
   if (uebersichtOffen) uebersichtWecker();
 }
@@ -499,7 +601,7 @@ function gesteBewegt(x, y, quelle, id) {
   const s = wischStart;
   if (!passt(s, quelle, id)) return;
   if (s.gitter && uebersichtOffen) {
-    const dy = bildAchsen(x - s.lx, y - s.ly)[1], g = $("#ue-gitter"), vorher = g.scrollTop;
+    const dy = bildAchsen(x - s.lx, y - s.ly)[1], g = s.gitter, vorher = g.scrollTop;
     g.scrollTop = vorher - dy;
     if (Math.abs(g.scrollTop - vorher) > 0.5) s.gescrollt = true;
   }
@@ -528,6 +630,7 @@ function gesteEnde(x, y, quelle, ziel, id) {
     if (Math.abs(dy) >= Math.max(50, bildH * 0.08) && Math.abs(dy) > 1.2 * Math.abs(dx)) {
       if (dy < 0) return uebersichtOffen ? "nach oben (Übersicht schon offen)" : "nach oben: Übersicht " + uebersichtAuf();
       if (!uebersichtOffen) return "nach unten (nichts)";
+      if ($("#ue-ordner").classList.contains("an")) { ordnerZu(); return "nach unten: Ordner geschlossen"; }
       uebersichtZu(true); return "nach unten: Übersicht geschlossen";
     }
     if (Math.abs(dx) >= Math.max(50, bildB * 0.05) && Math.abs(dx) > 1.2 * Math.abs(dy)) return (dx < 0 ? "nach links: " : "nach rechts: ") + wischen(dx < 0 ? 1 : -1);

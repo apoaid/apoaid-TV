@@ -238,39 +238,48 @@ class App:
                                       "dauer": m.get("dauer", 0),
                                       "groesse": os.path.getsize(pfad) if os.path.exists(pfad) else 0}
 
+        def eintrag(ein, quelle):
+            lay = quelle.get(ein.get("layout"))
+            if not lay:
+                return None
+            lay = dict(lay, format=lay.get("format") or e["ausrichtung"])
+            for el in lay.get("elemente", []):
+                medium(el.get("medium"), el.get("seite"))
+            kv = self.kollagen.video(lay, hd) if self.kollagen and lay.get("kollage") else None
+            if kv and kv[1]:
+                schl = "kollage:" + kv[0]
+                pfad = os.path.join(daten.MEDIEN, kv[1])
+                medien[schl] = {"datei": kv[1], "typ": "video", "dauer": kv[2],
+                                "groesse": os.path.getsize(pfad) if os.path.exists(pfad) else 0}
+                lay["kollage_video"] = schl
+            medium(lay.get("hintergrund_bild"))
+            return {"layout": lay, "dauer": ein.get("dauer") or e.get("standard_dauer", 10),
+                    "video_ende": bool(ein.get("video_ende"))}
+
         for kp in g.get("kampagnen", {}).values():
             if not kp.get("aktiv", True) or kid not in self.ziele(kp):
                 continue
-            eintraege = []
-            for ein in kp.get("eintraege", []):
-                lay = g["layouts"].get(ein.get("layout"))
-                if not lay:
-                    continue
-                lay = dict(lay, format=lay.get("format") or e["ausrichtung"])
-                for el in lay.get("elemente", []):
-                    medium(el.get("medium"), el.get("seite"))
-                kv = self.kollagen.video(lay, hd) if self.kollagen and lay.get("kollage") else None
-                if kv and kv[1]:
-                    schl = "kollage:" + kv[0]
-                    pfad = os.path.join(daten.MEDIEN, kv[1])
-                    medien[schl] = {"datei": kv[1], "typ": "video", "dauer": kv[2],
-                                    "groesse": os.path.getsize(pfad) if os.path.exists(pfad) else 0}
-                    lay["kollage_video"] = schl
-                medium(lay.get("hintergrund_bild"))
-                eintraege.append({"layout": lay, "dauer": ein.get("dauer") or e.get("standard_dauer", 10),
-                                  "video_ende": bool(ein.get("video_ende"))})
+            eintraege = [x for x in (eintrag(ein, g["layouts"]) for ein in kp.get("eintraege", [])) if x]
             if eintraege:
                 kampagnen.append({"id": kp["id"], "name": kp["name"], "start": kp.get("start"),
                                   "ende": None if kp.get("ohne_ende") else kp.get("ende"),
                                   "tage": kp.get("tage"), "von": kp.get("von"), "bis": kp.get("bis"),
                                   "prioritaet": kp.get("prioritaet", 3), "endlos": kp.get("endlos", True),
                                   "version": kp.get("geaendert", 0), "eintraege": eintraege})
+        # Layouts auf Abruf: laufen nie von selbst, nur über die Übersicht am Touchscreen.
+        # Gesendeter Stand, sonst (noch nie gesendet) der Entwurf – ausgewählt ist es ja ausdrücklich.
+        bedarf = []
+        for ein in e.get("bedarf") or []:
+            quelle = g["layouts"] if ein.get("layout") in g.get("layouts", {}) else self.a.d["layouts"]
+            x = eintrag(ein, quelle)
+            if x:
+                bedarf.append(x)
         standard = e.get("standardbild_hoch" if ausrichtung == "hoch" else "standardbild_quer") or ""
         medium(standard)
         p = {"leinwand": [lb, lh], "ausrichtung": ausrichtung, "standardbild": standard if standard in medien else "", "aufloesung": f"{max(lb, lh)}x{min(lb, lh)}",
              "ton": bool(k.get("ton")), "titel": e.get("titel"), "name": k["name"],
              "uhr": {"von": e.get("uhr_von") or "19:57", "bis": e.get("uhr_bis") or "20:10"} if e.get("uhr_einblenden", True) else None,
-             "uebersicht_sek": int(e.get("uebersicht_sek") or 45),
+             "uebersicht_sek": int(e.get("uebersicht_sek") or 45), "bedarf": bedarf,
              "kampagnen": kampagnen, "medien": medien}
         p["stand"] = hashlib.sha1(json.dumps(p, sort_keys=True).encode()).hexdigest()[:16]
         return p
@@ -758,7 +767,7 @@ def bauen(app):
             if pfad == "/api/einstellungen":
                 e = a.d["einstellungen"]
                 vorher = (e["breite"], e["hoehe"], e["ausrichtung"], e.get("hd_fassung"))
-                uhr_vorher = (e.get("uhr_einblenden", True), e.get("uhr_von"), e.get("uhr_bis"), e.get("uebersicht_sek"))
+                uhr_vorher = json.dumps([e.get("uhr_einblenden", True), e.get("uhr_von"), e.get("uhr_bis"), e.get("uebersicht_sek"), e.get("bedarf")])
                 for feld, typ in (("titel", str), ("breite", int), ("hoehe", int), ("ausrichtung", str),
                                   ("hd_fassung", bool), ("senden_stuendlich", bool), ("standard_dauer", int),
                                   ("hostname", str), ("standardbild_quer", str), ("standardbild_hoch", str),
@@ -774,12 +783,23 @@ def bauen(app):
                 for f, std in (("uhr_von", "19:57"), ("uhr_bis", "20:10")):
                     m = re.fullmatch(r"(\d{1,2}):(\d{2})", str(e.get(f) or "").strip())
                     e[f] = f"{int(m[1]):02d}:{m[2]}" if m and int(m[1]) < 24 and int(m[2]) < 60 else std
+                if "bedarf" in d:
+                    bekannt = set(a.d["layouts"]) | set(a.d["gesendet"].get("layouts", {}))
+                    neu = []
+                    for x in d.get("bedarf") or []:
+                        if isinstance(x, dict) and x.get("layout") in bekannt:
+                            try:
+                                dauer = max(1, min(3600, int(x.get("dauer") or e.get("standard_dauer", 10))))
+                            except (TypeError, ValueError):
+                                dauer = e.get("standard_dauer", 10)
+                            neu.append({"layout": x["layout"], "dauer": dauer, "video_ende": bool(x.get("video_ende"))})
+                    e["bedarf"] = neu
                 for f in ("standardbild_quer", "standardbild_hoch"):
                     if e.get(f) and e[f] not in a.d["medien"]:
                         e[f] = ""
                 a.speichern()
                 if any(f in d for f in ("standardbild_quer", "standardbild_hoch")) or \
-                        uhr_vorher != (e.get("uhr_einblenden", True), e.get("uhr_von"), e.get("uhr_bis"), e.get("uebersicht_sek")):
+                        uhr_vorher != json.dumps([e.get("uhr_einblenden", True), e.get("uhr_von"), e.get("uhr_bis"), e.get("uebersicht_sek"), e.get("bedarf")]):
                     for kid in list(a.d["klienten"]):
                         app.befehl(kid, "abgleich")
                 geaendert = vorher != (e["breite"], e["hoehe"], e["ausrichtung"], e.get("hd_fassung"))

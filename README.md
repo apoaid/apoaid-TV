@@ -280,6 +280,18 @@ Bleibt etwas länger als 2 Sekunden fast unbewegt auf dem Glas liegen (z. B. ein
 echte Berührung trotzdem. Das steht als „Hängender Kontakt übergangen“ im Protokoll. Reagiert der Bildschirm
 dennoch nicht, hilft es, die Glasfläche trocken abzuwischen.
 
+### Layouts auf Abruf
+
+Manche Layouts sollen nicht in der Kampagne laufen, sondern nur bei Bedarf, zum Beispiel ein freundlicher Hinweis,
+wenn jemand in der Apotheke isst. Solche Layouts wählt man unter Einstellungen → „Layouts auf Abruf“ aus und legt
+für jedes die Anzeigedauer fest. Am Touchscreen liegen sie dann unten in der Übersicht in einem Ordner „Auf Abruf“
+(wie ein Ordner auf dem iPhone, mit kleinen Vorschauen). Antippen öffnet den Ordner, ein Layout darin antippen
+zeigt es. Danach kommt das Layout, das vorher lief, und die Kampagne geht normal weiter.
+
+Eine fertige Vorlage im Hochformat 1080 × 1920 liegt in [`vorlagen/hinweis-keine-speisen.png`](vorlagen/hinweis-keine-speisen.png)
+(Quelle: [`.svg`](vorlagen/hinweis-keine-speisen.svg)). Hochladen, ein Layout mit dem Bild als Hintergrund anlegen
+und es unter „Layouts auf Abruf“ eintragen.
+
 ## Die Reiter
 
 | Reiter | Inhalt |
@@ -288,7 +300,7 @@ dennoch nicht, hilft es, die Glasfläche trocken abzuwischen.
 | **Upload** | Drag-&-Drop-Feld für Bilder, Videos und **PDFs** (jede Seite wird ein Bild), Fortschritt beim Hochladen und Umwandeln, Mediathek; **Bilder und Videos um 90° drehen** (wird neu umgewandelt, Rahmen in den Layouts drehen mit) |
 | **Layout** | Format quer/hoch (das erste Bild, Video oder die erste PDF-Seite auf einem leeren Layout stellt es passend ein); Bilder, Videos und PDF-Seiten aus der Mediathek auf die Fläche ziehen, verschieben, an den Ecken vergrößern (Seitenverhältnis bleibt, Umschalt = frei); **Ausschnitt wählen** (nur einen Teil eines Bildes/einer PDF-Seite zeigen); Füllen/Einpassen/Strecken mit Erklärung; Texte; Hintergrundfarbe oder **Hintergrundbild**; **Fotokollage**: Haken setzen, Sekunden je Foto, Übergang (20 Arten, z. B. Überblenden, Schieben, Wischen, Kreis, Zoom, langsamer Zoom, oder zufällig) und Reihenfolge (wie im Streifen oder jeden Tag neu gemischt). Fotos, PDF-Seiten und Videos lassen sich mischen, Videos laufen in voller Länge, Texte bleiben stehen; **Mehrfachauswahl**: Fenster mit allen Medien, die Reihenfolge der Klicks wird die Reihenfolge der Kollage; Vorschau |
 | **Kampagne** | Layouts aus dem **Vorrat mit Miniaturen** (sortiert nach Name oder Erstellungsdatum; Doppelklick oder markieren + „Hinzufügen“), Reihenfolge per Ziehen, Dauer oder „bis Videoende“, Beginn/Ende oder **ohne Ablaufdatum**, Wochentage/Uhrzeiten, Bildschirme und Gruppen; **Priorität 1–5** (laufen mehrere Kampagnen, zeigt der Bildschirm nur die wichtigste) und **endlos wiederholen** (sonst ein Durchlauf, danach die nächste Priorität); **„Jetzt an Bildschirme senden“** (sonst zur vollen Stunde). Gelöschte Kampagnen verschwinden sofort von den Bildschirmen. |
-| **Einstellungen** | **Backup** (siehe unten), Standard-Auflösung und -Ausrichtung (je Bildschirm in der Übersicht änderbar), **Standardbild für Quer- und Hochformat** (Auswahl mit Miniaturen), wenn keine Kampagne läuft (sonst Logo mit Uhrzeit), Full-HD-Fassung, Standarddauer, **Touchscreen** (Übersicht schließt nach x Sekunden, Standard 45), **Uhrzeit einblenden** (sekundengenau unten rechts, Standard 19:57–20:10 Uhr, abschaltbar), stündliches Senden, Passwort |
+| **Einstellungen** | **Backup** (siehe unten), Standard-Auflösung und -Ausrichtung (je Bildschirm in der Übersicht änderbar), **Standardbild für Quer- und Hochformat** (Auswahl mit Miniaturen), wenn keine Kampagne läuft (sonst Logo mit Uhrzeit), Full-HD-Fassung, Standarddauer, **Touchscreen** (Übersicht schließt nach x Sekunden, Standard 45), **Layouts auf Abruf** (nur über den Ordner in der Übersicht, je mit eigener Dauer), **Uhrzeit einblenden** (sekundengenau unten rechts, Standard 19:57–20:10 Uhr, abschaltbar), stündliches Senden, Passwort |
 
 Oben rechts im Kopf: **„Bildschirme jetzt aktualisieren“** schickt alle Änderungen sofort an die Bildschirme, **„? Tour“** startet die geführte Tour.
 

@@ -56,6 +56,13 @@
            font-weight: 600; cursor: pointer; }
   button.zweit { background: #e9e4dc; color: #222; }
   button.klein { font-size: 13px; padding: 5px 10px; }
+  .bedarf-liste { border: 1px solid var(--linie); border-radius: 10px; background: #fff; margin: 6px 0 8px; }
+  .bedarf-liste:empty { display: none; }
+  .bedarf-liste .bz { display: grid; grid-template-columns: 54px 1fr auto auto auto; gap: 10px; align-items: center; padding: 6px 8px; border-bottom: 1px solid #f0ece6; }
+  .bedarf-liste .bz:last-child { border-bottom: 0; }
+  .bedarf-liste .bild { position: relative; overflow: hidden; border-radius: 4px; background: #000; width: 54px; aspect-ratio: 16/9; }
+  .bedarf-liste .bild.hoch { width: 30px; aspect-ratio: 9/16; justify-self: center; }
+  .bedarf-liste input[type=number] { width: 80px; }
   button.gefahr { background: #fff; color: var(--rot); border: 1px solid #e7b9c1; }
   button:disabled { opacity: .45; cursor: default; }
   .knoepfe { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
@@ -559,6 +566,10 @@
     <label>Übersicht der Layouts schließt sich nach (Sekunden ohne Berührung)</label>
     <input type="number" id="ein-ue-sek" min="5" max="600" style="width:120px">
     <p class="hinweis">Die Übersicht öffnet sich am Touchscreen mit Wischen nach oben oder Doppeltippen. 5 bis 600 Sekunden.</p>
+    <h2 style="margin-top:22px">Layouts auf Abruf</h2>
+    <p class="hinweis">Diese Layouts laufen nie von selbst. Am Touchscreen liegen sie in der Übersicht im Ordner „Auf Abruf“ und lassen sich bei Bedarf antippen – etwa ein freundlicher Hinweis, wenn jemand im Laden isst. Danach geht die Kampagne dort weiter, wo sie war.</p>
+    <div class="bedarf-liste" id="ein-bedarf"></div>
+    <div class="knoepfe"><select id="ein-bedarf-wahl" style="max-width:340px"></select><button class="klein" id="ein-bedarf-dazu">Hinzufügen</button></div>
     <h2 style="margin-top:22px">Uhrzeit einblenden</h2>
     <label class="haken"><input type="checkbox" id="ein-uhr"> Uhrzeit sekundengenau unten rechts einblenden</label>
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
