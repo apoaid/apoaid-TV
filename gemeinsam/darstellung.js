@@ -131,6 +131,8 @@
     // Läuft auch auf dem Pi 3 flüssig; fehlt es noch, macht der Browser die Übergänge selbst.
     const kvUrl = layout.kollage && layout.kollage_video && !opt.editor ? medienUrl(layout.kollage_video) : null;
     (layout.elemente || []).forEach((el) => {
+      // Vorschau: nur das gewählte Foto aufbauen, sonst lädt der Browser bei großen Kollagen Hunderte Bilder
+      if (opt.editor && layout.kollage && istFoto(el) && nr !== (opt.foto || 0)) { nr++; return; }
       if (kvUrl && istFoto(el)) {
         if (nr++ === 0) {
           const v = document.createElement("video");

@@ -619,7 +619,33 @@ function geaendert() { L.geaendert = true; $("#lay-speichern").textContent = "Sp
 
 $("#lay-name").oninput = (e) => { L.lay.name = e.target.value; geaendert(); };
 $("#lay-hg").oninput = (e) => { L.lay.hintergrund = e.target.value; geaendert(); flaecheAufbauen(); };
+/* Mehr Teile, als ein Layout haben darf (Grenze wie im Server): Hinweis mit Knopf zum Verteilen */
+const MAX_TEILE = 500;
+const layAnzahl = () => { const n = L.lay.elemente.length, t = n - D.kollageFotos(L.lay).length; return Math.ceil((n - t) / Math.max(1, MAX_TEILE - t)); };
+function layZuviel() {
+  const n = L.lay.elemente.length, zu = n > MAX_TEILE;
+  $("#lay-zuviel").hidden = !zu;
+  if (!zu) return false;
+  $("#lay-zuviel span").textContent = `Dieses Layout hat ${n} Teile, möglich sind höchstens ${MAX_TEILE}. ` +
+    (L.lay.kollage ? `Es lässt sich auf ${layAnzahl()} Layouts verteilen, die Reihenfolge bleibt.` : "Bitte einige Teile entfernen.");
+  $("#lay-verteilen").hidden = !L.lay.kollage;
+  return true;
+}
+$("#lay-verteilen").onclick = async () => {
+  const kn = $("#lay-verteilen"), benutzt = L.id ? Object.values(A.kampagnen).filter((k) => k.eintraege.some((e) => e.layout === L.id)).map((k) => "„" + k.name + "“") : [];
+  const dazu = benutzt.length > 0 && confirm(`Dieses Layout läuft in ${benutzt.join(", ")}. Sollen die neuen Layouts dort direkt dahinter eingefügt werden?\n\nOK = einfügen, Abbrechen = nur die Layouts anlegen`);
+  kn.disabled = true;
+  try {
+    const r = await api("/api/layout/verteilen", { layout: Object.assign({}, L.lay, { id: L.id }), kampagnen: dazu });
+    L.geaendert = false;
+    await laden(); ladeLayout(r.ids[0]);
+    meldung($("#lay-auto"), `Auf ${r.ids.length} Layouts verteilt: „${A.layouts[r.ids[0]].name}“ bis „${A.layouts[r.ids[r.ids.length - 1]].name}“.` +
+      (dazu ? " In der Kampagne laufen sie nacheinander." : " Im Reiter „Kampagne“ lassen sie sich hinzufügen."), "info");
+  } catch (e) { alert(e.message); }
+  finally { kn.disabled = false; }
+};
 $("#lay-speichern").onclick = async () => {
+  if (layZuviel()) { $("#lay-zuviel").scrollIntoView({ block: "center" }); return; }
   try {
     const r = await api("/api/layout/speichern", { layout: Object.assign({}, L.lay, { id: L.id }) });
     L.id = r.id; L.geaendert = false; $("#lay-speichern").textContent = "Gespeichert ✓";
@@ -672,6 +698,7 @@ function flaecheAufbauen() {
   if (gew >= 0) L.foto = gew;
   L.foto = Math.max(0, Math.min(fotos.length - 1, L.foto || 0));
   fotoStreifen(fotos);
+  layZuviel();
   if (L.lay.kollage) {
     $("#lay-info").textContent += ` · Kollage: ${fotos.length} Teil${fotos.length === 1 ? "" : "e"}, eine Runde dauert ${dauerText(D.kollageDauer(L.lay, kDauer) || 0)}`;
     $("#lay-info").textContent += " · " + kollageVideoText();
@@ -722,6 +749,9 @@ function fotoStreifen(fotos) {
     const bild = el.typ === "pdf" ? (m.klein || {})["s" + (el.seite || 1)] || m.vorschau : m.vorschau;
     return `<div class="foto ${i === L.foto ? "an" : ""}" draggable="true" data-i="${i}" title="${esc(m.name || "")} – anklicken zum Bearbeiten, ziehen zum Umsortieren" style="background-image:url('/medien/${bild || ""}')"><b>${el.typ === "video" ? "▶ " : ""}${i + 1}</b></div>`;
   }).join("") + `<div class="hinweis" style="margin:0 6px">${fotos.length ? "Reihenfolge: ziehen zum Umsortieren (▶ = Video, läuft in voller Länge)." : "Bilder, Videos oder PDF-Seiten von rechts auf die Fläche ziehen – jedes wird ein Teil der Kollage."}</div>`;
+  // gewähltes Foto im Streifen sichtbar halten (nur der Streifen scrollt, nicht die Seite)
+  const an = $(".foto.an", st);
+  if (an && (an.offsetTop < st.scrollTop || an.offsetTop + an.offsetHeight > st.scrollTop + st.clientHeight)) st.scrollTop = an.offsetTop - st.clientHeight / 2;
   let von = null;
   $$(".foto", st).forEach((d) => {
     d.onclick = () => { L.foto = +d.dataset.i; L.wahl = fotos[L.foto].id; flaecheAufbauen(); };

@@ -346,7 +346,7 @@ function zeigen(k, e, schluessel, allein) {
   ziel.appendChild(b); D.einpassen(b, ziel, W, H);
   // ausgeblendete Teile einer Kollage startet der Fotowechsel selbst
   const videos = Array.from(b.querySelectorAll("video")).filter((v) => !v.closest(".tv-foto") || v.closest(".tv-foto").style.display !== "none");
-  const bilder = Array.from(b.querySelectorAll("img"));
+  const bilder = Array.from(b.querySelectorAll("img")).filter((v) => !v.closest(".tv-foto") || v.closest(".tv-foto").style.display !== "none");
   // erst einblenden, wenn Bilder geladen und Videos bereit sind (höchstens 3 s warten)
   const bereit = Promise.all([...bilder.map((i) => i.decode().catch(() => {})),
     ...videos.map((v) => new Promise((r) => { if (v.readyState >= 3) r(); v.oncanplay = r; v.onerror = r; }))]);

@@ -15,7 +15,7 @@ import time
 import urllib.parse
 import urllib.request
 
-from . import aktualisierung, daten, erkennung, medien, sicherung
+from . import aktualisierung, daten, erkennung, kollage, medien, sicherung
 from .daten import neue_id
 
 WEB = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "web")
@@ -283,6 +283,9 @@ class App:
              "kampagnen": kampagnen, "medien": medien}
         p["stand"] = hashlib.sha1(json.dumps(p, sort_keys=True).encode()).hexdigest()[:16]
         return p
+
+
+MAX_TEILE = 500   # je Layout; dieselbe Zahl steht in server/web/app.js
 
 
 def _url_host(ip):
@@ -756,6 +759,29 @@ def bauen(app):
 
         # ---------------- Verwaltung
         def verwalten(self, pfad, d):
+            def layout_sichern(l):
+                """Ein Layout prüfen und in die Ablage legen (ohne zu speichern); liefert seine Nummer."""
+                lid = l.get("id") or neue_id("l")
+                alt = a.d["layouts"].get(lid, {})
+                if len(l.get("elemente") or []) > MAX_TEILE:   # lieber melden als still abschneiden
+                    raise Fehler(f"Ein Layout kann höchstens {MAX_TEILE} Teile haben, dieses hat {len(l['elemente'])}. Bitte auf mehrere Layouts verteilen.")
+                a.d["layouts"][lid] = {"id": lid, "name": (l.get("name") or "Neues Layout")[:80],
+                                       "hintergrund": l.get("hintergrund") or "#000000",
+                                       "hintergrund_bild": l.get("hintergrund_bild") if l.get("hintergrund_bild") in a.d["medien"] else "",
+                                       "hintergrund_anpassung": l.get("hintergrund_anpassung") or "fuellen",
+                                       "format": "hoch" if l.get("format") == "hoch" else "quer" if l.get("format") == "quer"
+                                                 else a.d["einstellungen"]["ausrichtung"],
+                                       "kollage": bool(l.get("kollage")),
+                                       "kollage_sek": max(2, min(600, int(l.get("kollage_sek") or 6))),
+                                       "uebergang": str(l.get("uebergang") or "zufall")[:20],
+                                       "reihenfolge": "zufall" if l.get("reihenfolge") == "zufall" else "fest",
+                                       "elemente": [{k: el[k] for k in el if k in (
+                                           "id", "typ", "medium", "x", "y", "b", "h", "text", "schrift", "farbe", "hg",
+                                           "fett", "kursiv", "ausrichtung", "anpassung", "schriftart", "rund", "deckkraft", "ton",
+                                           "senkrecht", "seite", "ausschnitt")} for el in l.get("elemente") or []],
+                                       "geaendert": time.time(), "erstellt": alt.get("erstellt", time.time())}
+                return lid
+
             if pfad == "/api/passwort":
                 if not a.passwort_pruefen(d.get("alt")):
                     raise Fehler("Bisheriges Passwort falsch.", 403)
@@ -877,32 +903,36 @@ def bauen(app):
                 log(f"Medium gelöscht: {m['name']}")
                 return
             if pfad == "/api/layout/speichern":
-                l = d.get("layout") or {}
-                lid = l.get("id") or neue_id("l")
-                alt = a.d["layouts"].get(lid, {})
-                elemente = []
-                if len(l.get("elemente") or []) > 500:   # lieber melden als still abschneiden
-                    raise Fehler(f"Ein Layout kann höchstens 500 Teile haben, dieses hat {len(l['elemente'])}. Bitte auf mehrere Layouts verteilen.")
-                for el in l.get("elemente") or []:
-                    elemente.append({k: el[k] for k in el if k in (
-                        "id", "typ", "medium", "x", "y", "b", "h", "text", "schrift", "farbe", "hg",
-                        "fett", "kursiv", "ausrichtung", "anpassung", "schriftart", "rund", "deckkraft", "ton",
-                        "senkrecht", "seite", "ausschnitt")})
-                a.d["layouts"][lid] = {"id": lid, "name": (l.get("name") or "Neues Layout")[:80],
-                                       "hintergrund": l.get("hintergrund") or "#000000",
-                                       "hintergrund_bild": l.get("hintergrund_bild") if l.get("hintergrund_bild") in a.d["medien"] else "",
-                                       "hintergrund_anpassung": l.get("hintergrund_anpassung") or "fuellen",
-                                       "format": "hoch" if l.get("format") == "hoch" else "quer" if l.get("format") == "quer"
-                                                 else a.d["einstellungen"]["ausrichtung"],
-                                       "kollage": bool(l.get("kollage")),
-                                       "kollage_sek": max(2, min(600, int(l.get("kollage_sek") or 6))),
-                                       "uebergang": str(l.get("uebergang") or "zufall")[:20],
-                                       "reihenfolge": "zufall" if l.get("reihenfolge") == "zufall" else "fest",
-                                       "elemente": elemente, "geaendert": time.time(),
-                                       "erstellt": alt.get("erstellt", time.time())}
+                lid = layout_sichern(d.get("layout") or {})
                 a.speichern()
                 app.kollagen_pflegen()
                 return {"ok": True, "id": lid}
+            if pfad == "/api/layout/verteilen":
+                # zu große Fotokollage auf mehrere Layouts verteilen; Texte stehen in jedem, Reihenfolge bleibt
+                l = d.get("layout") or {}
+                teile = [el for el in l.get("elemente") or [] if kollage.ist_teil(el)]
+                texte = [el for el in l.get("elemente") or [] if not kollage.ist_teil(el)]
+                platz = MAX_TEILE - len(texte)
+                if not l.get("kollage") or not teile or platz < 1:
+                    raise Fehler("Nur Fotokollagen lassen sich verteilen.")
+                n = -(-len(teile) // platz)
+                basis = re.sub(r"\s*\(\d+/\d+\)$", "", l.get("name") or "Neues Layout")[:65]
+                ids = []
+                with a.sperre:
+                    for i in range(n):
+                        stueck = teile[i * len(teile) // n:(i + 1) * len(teile) // n]
+                        ids.append(layout_sichern(dict(l, id=l.get("id") if i == 0 else None, elemente=stueck + texte,
+                                                       name=f"{basis} ({i + 1}/{n})" if n > 1 else basis)))
+                    if d.get("kampagnen") and l.get("id"):
+                        for k in a.d["kampagnen"].values():
+                            if any(e.get("layout") == ids[0] for e in k.get("eintraege", [])):
+                                k["eintraege"] = [x for e in k["eintraege"]
+                                                  for x in ([dict(e, layout=y) for y in ids] if e.get("layout") == ids[0] else [e])]
+                                k["geaendert"] = time.time()
+                    a.speichern()
+                app.kollagen_pflegen()
+                log(f"Layout „{basis}“ auf {n} Layouts verteilt ({len(teile)} Teile)")
+                return {"ok": True, "ids": ids}
             if pfad == "/api/layout/loeschen":
                 lid = d.get("id")
                 benutzt = [k["name"] for k in a.d["kampagnen"].values()
