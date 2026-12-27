@@ -881,7 +881,9 @@ def bauen(app):
                 lid = l.get("id") or neue_id("l")
                 alt = a.d["layouts"].get(lid, {})
                 elemente = []
-                for el in (l.get("elemente") or [])[:60]:
+                if len(l.get("elemente") or []) > 500:   # lieber melden als still abschneiden
+                    raise Fehler(f"Ein Layout kann höchstens 500 Teile haben, dieses hat {len(l['elemente'])}. Bitte auf mehrere Layouts verteilen.")
+                for el in l.get("elemente") or []:
                     elemente.append({k: el[k] for k in el if k in (
                         "id", "typ", "medium", "x", "y", "b", "h", "text", "schrift", "farbe", "hg",
                         "fett", "kursiv", "ausrichtung", "anpassung", "schriftart", "rund", "deckkraft", "ton",

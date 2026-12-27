@@ -643,7 +643,7 @@ document.addEventListener("keydown", (e) => {
 const runde = (v) => Math.round(v * 10) / 10;
 
 function flaecheAufbauen() {
-  if (!L.lay) return;
+  if (!L.lay || L.sammeln) return;   // sammeln: viele Teile auf einmal einfügen, danach einmal zeichnen
   if (!L.lay.format) L.lay.format = A.einstellungen.ausrichtung;
   const [W, H] = layLeinwand(L.lay);
   $$("#lay-format button").forEach((b) => b.classList.toggle("an", b.dataset.w === L.lay.format));
@@ -858,7 +858,13 @@ function mediumEinfuegen(mid, mx, my, seite) {
   L.lay.elemente.push(el); L.wahl = el.id; geaendert(); flaecheAufbauen();
 }
 /* Mehrfachauswahl für die Kollage: die Reihenfolge der Klicks wird die Reihenfolge der Teile */
-const MW = { wahl: [] };
+// anker = zuletzt angeklickt (Umschalt+Klick markiert von dort bis hier), sichtbar = alle gezeigten Teile
+const MW = { wahl: [], anker: null, sichtbar: [] };
+/* Bilder, die „Alle Bilder übernehmen“ hinzufügt: alle gezeigten, die noch nicht in der Kollage sind */
+function mwAlleBilder() {
+  const drin = new Set(L.lay.elemente.map((e) => e.medium));
+  return MW.sichtbar.filter((k) => (A.medien[k] || {}).typ === "bild" && !drin.has(k));
+}
 function mwZeichnen() {
   const such = $("#mw-suche").value.toLowerCase();
   const teile = [];
@@ -867,25 +873,42 @@ function mwZeichnen() {
       if (m.typ === "pdf") for (let i = 1; i <= (m.seiten || 1); i++) teile.push({ k: m.id + "#" + i, bild: (m.klein || {})["s" + i] || m.vorschau, name: m.name + (m.seiten > 1 ? " · S. " + i : "") });
       else teile.push({ k: m.id, bild: m.vorschau, name: (m.typ === "video" ? "▶ " + dauerText(m.dauer) + " · " : "") + m.name });
     });
+  MW.sichtbar = teile.map((t) => t.k);
   $("#mw-gitter").innerHTML = teile.map((t) => {
     const nr = MW.wahl.indexOf(t.k);
     return `<div class="mw ${nr >= 0 ? "an" : ""}" data-k="${esc(t.k)}" title="${esc(t.name)}" style="background-image:url('/medien/${t.bild || ""}')">${nr >= 0 ? `<b>${nr + 1}</b>` : ""}<span>${esc(t.name)}</span></div>`;
   }).join("") || '<p class="hinweis">Keine fertigen Medien gefunden.</p>';
-  $$("#mw-gitter .mw").forEach((d) => (d.onclick = () => {
-    const i = MW.wahl.indexOf(d.dataset.k);
-    if (i >= 0) MW.wahl.splice(i, 1); else MW.wahl.push(d.dataset.k);
+  $$("#mw-gitter .mw").forEach((d) => (d.onclick = (ev) => {
+    const k = d.dataset.k, von = MW.sichtbar.indexOf(MW.anker), bis = MW.sichtbar.indexOf(k);
+    if (ev.shiftKey && von >= 0) {
+      const bereich = MW.sichtbar.slice(Math.min(von, bis), Math.max(von, bis) + 1);
+      if (bis < von) bereich.reverse();
+      bereich.forEach((x) => { if (!MW.wahl.includes(x)) MW.wahl.push(x); });
+    } else {
+      const i = MW.wahl.indexOf(k);
+      if (i >= 0) MW.wahl.splice(i, 1); else MW.wahl.push(k);
+    }
+    MW.anker = k;
     mwZeichnen();
   }));
   $("#mw-ok").disabled = !MW.wahl.length;
   $("#mw-ok").textContent = MW.wahl.length ? `${MW.wahl.length} hinzufügen` : "Hinzufügen";
+  const n = mwAlleBilder().length;
+  $("#mw-alle").disabled = !n;
+  $("#mw-alle").textContent = !n ? "Alle Bilder übernehmen" : such ? `Alle ${n} gefundenen Bilder übernehmen` : `Alle ${n} Bilder übernehmen`;
 }
-$("#pal-mehrfach").onclick = () => { MW.wahl = []; $("#mw-suche").value = ""; mwZeichnen(); $("#mw-dlg").hidden = false; };
+$("#pal-mehrfach").onclick = () => { MW.wahl = []; MW.anker = null; $("#mw-suche").value = ""; mwZeichnen(); $("#mw-dlg").hidden = false; };
 $("#mw-suche").oninput = mwZeichnen;
-$("#mw-leeren").onclick = () => { MW.wahl = []; mwZeichnen(); };
+$("#mw-leeren").onclick = () => { MW.wahl = []; MW.anker = null; mwZeichnen(); };
 $("#mw-abbruch").onclick = () => { $("#mw-dlg").hidden = true; };
 $("#mw-dlg").onclick = (e) => { if (e.target.id === "mw-dlg") $("#mw-dlg").hidden = true; };
+/* schon markierte Teile zuerst (in ihrer Reihenfolge), dann alle übrigen Bilder */
+$("#mw-alle").onclick = () => { mwAlleBilder().forEach((k) => { if (!MW.wahl.includes(k)) MW.wahl.push(k); }); $("#mw-ok").onclick(); };
 $("#mw-ok").onclick = () => {
-  MW.wahl.forEach((k) => { const [mid, seite] = k.split("#"); if (A.medien[mid]) mediumEinfuegen(mid, 50, 50, seite ? +seite : 1); });
+  L.sammeln = true;
+  try { MW.wahl.forEach((k) => { const [mid, seite] = k.split("#"); if (A.medien[mid]) mediumEinfuegen(mid, 50, 50, seite ? +seite : 1); }); }
+  finally { L.sammeln = false; }
+  flaecheAufbauen();
   $("#mw-dlg").hidden = true; MW.wahl = [];
 };
 $("#lay-text").onclick = () => {
