@@ -134,6 +134,10 @@
   .medien { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin-top: 12px; }
   .medium { border: 1px solid var(--linie); border-radius: 10px; overflow: hidden; background: #fff; display: flex; flex-direction: column; }
   .medium .bild { aspect-ratio: 16/10; background: #222 center/contain no-repeat; position: relative; }
+  .medium .bild { cursor: pointer; }
+  .medium.an { border-color: var(--rot); box-shadow: 0 0 0 2px var(--rot); }
+  .medium .marke { position: absolute; right: 6px; top: 6px; width: 22px; height: 22px; margin: 0; cursor: pointer; accent-color: var(--rot); }
+  #med-leiste { position: sticky; top: 0; z-index: 5; background: #fff; padding: 6px 0; }
   .medium .art { position: absolute; left: 6px; top: 6px; background: rgba(0,0,0,.65); color: #fff; font-size: 11px; border-radius: 5px; padding: 1px 6px; }
   .medium .info { padding: 6px 8px; font-size: 12.5px; flex: 1; }
   .medium .info b { display: block; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -330,6 +334,12 @@
   </section>
   <section>
     <h2>Mediathek <span class="zusatz"><input id="med-suche" placeholder="Suchen …" style="width:200px"></span></h2>
+    <div class="knoepfe" id="med-leiste">
+      <button class="zweit klein" id="med-alle">Alle markieren</button>
+      <button class="zweit klein" id="med-keine" disabled>Markierung aufheben</button>
+      <button class="gefahr klein" id="med-weg" disabled>Markierte löschen</button>
+      <span class="hinweis">Bild oder Haken anklicken zum Markieren, <b>Umschalt + Klick</b> markiert einen ganzen Bereich.</span>
+    </div>
     <div class="medien" id="medien"></div>
     <div class="meldung info" id="med-leer" hidden>Noch keine Medien. Oben Dateien hineinziehen.</div>
   </section>
@@ -682,6 +692,12 @@
   <div class="knoepfe" style="margin-bottom:10px"><strong id="dlg-titel" style="flex:1"></strong><button class="zweit" id="dlg-zu">Schließen</button></div>
   <div class="vorschau" id="dlg-flaeche"></div>
   <div class="hinweis" id="dlg-info" style="margin-top:6px"></div>
+</div></div>
+
+<div class="dialog" id="ml-dlg" hidden><div class="innen" style="max-width:620px">
+  <strong id="ml-titel"></strong>
+  <p id="ml-text"></p>
+  <div class="knoepfe"><button class="zweit" id="ml-abbruch">Abbrechen</button><button class="gefahr" id="ml-frei">Nur unbenutzte löschen</button><button class="gefahr" id="ml-ok">Löschen</button></div>
 </div></div>
 
 <div class="dialog" id="mw-dlg" hidden><div class="innen">

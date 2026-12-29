@@ -456,6 +456,8 @@ function fotoAktualisieren(k) {
 
 /* ================================================================ Upload */
 const ladend = [];   // {name, groesse, geladen, status, id}
+// Mediathek: wahl = markierte Medien, anker = zuletzt angeklickt (für Umschalt+Klick), sichtbar = alle gezeigten
+const ML = { wahl: new Set(), anker: null, sichtbar: [], frei: [], alle: [] };
 function upload(neu) {
   const [lb, lh] = A.leinwand;
   $("#ablage-hinweis").textContent = `Bilder (JPG, PNG, WebP …), Videos (MP4, MOV, MKV, AVI …) und PDFs. Sie werden automatisch für die Bildschirme umgewandelt – Fernseher: ${lb} × ${lh}.`;
@@ -483,8 +485,12 @@ function upload(neu) {
   const liste = Object.values(A.medien).filter((m) => !such || m.name.toLowerCase().includes(such)).sort((a, b) => b.erstellt - a.erstellt);
   $("#med-leer").hidden = Object.keys(A.medien).length > 0;
   const schluessel = JSON.stringify(liste.map((m) => [m.id, m.name, m.status, m.vorschau, m.fehler]));
+  // nur Gezeigtes bleibt markiert, damit nie etwas Unsichtbares gelöscht wird
+  ML.sichtbar = liste.map((m) => m.id);
+  const gezeigt = new Set(ML.sichtbar);
+  ML.wahl.forEach((id) => { if (!gezeigt.has(id)) ML.wahl.delete(id); });
   const box = $("#medien");
-  if (box.dataset.s === schluessel) return;
+  if (box.dataset.s === schluessel) return mlZeigen();
   box.dataset.s = schluessel;
   box.innerHTML = liste.map((m) => {
     const bild = m.vorschau ? `background-image:url('/medien/${m.vorschau}')` : "";
@@ -493,7 +499,7 @@ function upload(neu) {
       : `${m.typ === "video" ? "Video " + dauerText(m.dauer) + " · " : ""}${m.breite}×${m.hoehe} · ${mb(m.groesse_fertig || 0)}`)
       : m.status === "fehler" ? `<span class="rot fehlertext" title="${esc(m.fehler)}">${esc(m.fehler || "Fehler")}</span>` : "wird umgewandelt …";
     return `<div class="medium" data-m="${m.id}">
-      <div class="bild" style="${bild}"><span class="art">${m.typ === "video" ? "▶ Video" : m.typ === "pdf" ? "PDF" : "Bild"}</span></div>
+      <div class="bild" style="${bild}"><span class="art">${m.typ === "video" ? "▶ Video" : m.typ === "pdf" ? "PDF" : "Bild"}</span><input type="checkbox" class="marke" title="Markieren" aria-label="${esc(m.name)} markieren"></div>
       <div class="info"><b title="${esc(m.datei_name || m.name)}">${esc(m.name)}</b>${info}<br><span class="hinweis">${benutzt ? "in " + benutzt + " Layout(s)" : "noch nicht benutzt"}</span></div>
       <div class="unten"><button class="zweit klein" data-a="ansehen">Ansehen</button><button class="zweit klein" data-a="umbenennen">Name</button>
         ${m.status === "fertig" && (m.typ === "bild" || m.typ === "video") ? '<button class="zweit klein" data-a="links" title="Bild um 90° nach links drehen">⟲ 90°</button><button class="zweit klein" data-a="rechts" title="Bild um 90° nach rechts drehen">90° ⟳</button>' : ""}
@@ -509,15 +515,66 @@ function upload(neu) {
       try { await api("/api/medien/drehen", { id, richtung: b.dataset.a }); } catch (e) { alert(e.message); }
       return laden();
     }
-    if (!confirm(`„${m.name}“ endgültig löschen?`)) return;
-    let r = await api("/api/medien/loeschen", { id });
-    if (r.benutzt) {
-      if (!confirm(`„${m.name}“ wird benutzt in: ${r.benutzt.join(", ")}.\nTrotzdem löschen? Es verschwindet aus diesen Layouts.`)) return;
-      r = await api("/api/medien/loeschen", { id, trotzdem: true });
-    }
-    laden();
+    mlFragen([id]);
   }));
+  $$("#medien .bild").forEach((b) => (b.onclick = (ev) => mlKlick(b.closest("[data-m]").dataset.m, ev.shiftKey)));
+  mlZeigen();
 }
+function mlKlick(id, umschalt) {
+  const von = ML.sichtbar.indexOf(ML.anker), bis = ML.sichtbar.indexOf(id);
+  if (umschalt && von >= 0) ML.sichtbar.slice(Math.min(von, bis), Math.max(von, bis) + 1).forEach((x) => ML.wahl.add(x));
+  else if (!ML.wahl.delete(id)) ML.wahl.add(id);
+  ML.anker = id;
+  // der Haken stellt sich nach dem Klick selbst um, deshalb erst danach zeichnen
+  setTimeout(mlZeigen);
+}
+function mlZeigen() {
+  $$("#medien .medium").forEach((d) => { const an = ML.wahl.has(d.dataset.m); d.classList.toggle("an", an); $(".marke", d).checked = an; });
+  const n = ML.wahl.size, s = ML.sichtbar.length;
+  $("#med-leiste").hidden = !s;
+  $("#med-leiste").style.top = $("header").offsetHeight + "px";   // bleibt beim Scrollen unter dem Kopf stehen
+  $("#med-alle").disabled = n === s;
+  $("#med-alle").textContent = $("#med-suche").value ? `Alle ${s} gefundenen markieren` : `Alle ${s} markieren`;
+  $("#med-keine").disabled = $("#med-weg").disabled = !n;
+  $("#med-weg").textContent = n ? `${n} markierte löschen` : "Markierte löschen";
+}
+$("#med-alle").onclick = () => { ML.sichtbar.forEach((id) => ML.wahl.add(id)); mlZeigen(); };
+$("#med-keine").onclick = () => { ML.wahl.clear(); ML.anker = null; mlZeigen(); };
+$("#med-weg").onclick = () => mlFragen([...ML.wahl]);
+/* Eine einzige Rückfrage: nennt Anzahl und betroffene Layouts; Benutztes lässt sich dabei ausnehmen */
+function mlFragen(ids) {
+  ids = ids.filter((id) => A.medien[id]);
+  if (!ids.length) return;
+  const menge = new Set(ids), belegt = new Set(), layouts = [];
+  Object.values(A.layouts).forEach((l) => {
+    const drin = [...l.elemente.map((e) => e.medium), l.hintergrund_bild].filter((x) => menge.has(x));
+    if (drin.length) { layouts.push(l.name); drin.forEach((x) => belegt.add(x)); }
+  });
+  ML.alle = ids; ML.frei = ids.filter((id) => !belegt.has(id));
+  const eins = ids.length === 1, namen = layouts.slice(0, 8).join(", ") + (layouts.length > 8 ? ` und ${layouts.length - 8} weitere` : "");
+  $("#ml-titel").textContent = eins ? `„${A.medien[ids[0]].name}“ endgültig löschen?` : `${ids.length} Dateien endgültig löschen?`;
+  $("#ml-text").textContent = (belegt.size ? `${eins ? "Die Datei wird" : belegt.size === 1 ? "1 davon wird" : belegt.size + " davon werden"} benutzt in: ${namen}. Beim Löschen ${belegt.size === 1 ? "verschwindet sie" : "verschwinden sie"} auch aus diesen Layouts. ` : "") + "Das lässt sich nicht rückgängig machen.";
+  $("#ml-frei").hidden = !belegt.size || !ML.frei.length;
+  $("#ml-frei").textContent = ML.frei.length === 1 ? "Nur die unbenutzte löschen" : `Nur die ${ML.frei.length} unbenutzten löschen`;
+  $("#ml-ok").textContent = eins ? "Löschen" : `Alle ${ids.length} löschen`;
+  $("#ml-dlg").hidden = false; $("#ml-abbruch").focus();
+}
+async function mlLoeschen(ids, trotzdem) {
+  $("#ml-dlg").hidden = true;
+  try {
+    const r = await api("/api/medien/loeschen", { ids, trotzdem });
+    if (r.benutzt) alert(`Nichts gelöscht: Inzwischen werden Dateien davon benutzt in ${r.benutzt.join(", ")}. Bitte noch einmal versuchen.`);
+    else {
+      ids.forEach((id) => ML.wahl.delete(id));
+      for (let i = ladend.length - 1; i >= 0; i--) if (ids.includes(ladend[i].id)) ladend.splice(i, 1);
+    }
+  } catch (e) { alert(e.message); }
+  laden();
+}
+$("#ml-ok").onclick = () => mlLoeschen(ML.alle, true);
+$("#ml-frei").onclick = () => mlLoeschen(ML.frei, false);
+$("#ml-abbruch").onclick = () => { $("#ml-dlg").hidden = true; };
+$("#ml-dlg").onclick = (e) => { if (e.target.id === "ml-dlg") $("#ml-dlg").hidden = true; };
 $("#med-suche").oninput = () => upload();
 function ansehen(m) {
   const f = $("#dlg-flaeche"); f.innerHTML = "";

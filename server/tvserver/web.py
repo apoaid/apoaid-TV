@@ -872,36 +872,45 @@ def bauen(app):
                 a.speichern()
                 return
             if pfad == "/api/medien/loeschen":
-                m = a.d["medien"].get(d.get("id"))
-                if not m:
-                    raise Fehler("unbekannt", 404)
-                benutzt = [l["name"] for l in a.d["layouts"].values()
-                           if any(el.get("medium") == m["id"] for el in l.get("elemente", []))
-                           or l.get("hintergrund_bild") == m["id"]]
-                if benutzt and not d.get("trotzdem"):
-                    return {"ok": False, "benutzt": benutzt}
-                app.werkstatt.abbrechen(m["id"])
-                for datei in list((m.get("dateien") or {}).values()) + list((m.get("klein") or {}).values()) + [m.get("vorschau")]:
-                    if datei:
+                # ein Medium (id) oder mehrere auf einmal (ids)
+                ids = d["ids"] if isinstance(d.get("ids"), list) else [d.get("id")]
+                with a.sperre:
+                    weg = {i: a.d["medien"][i] for i in ids if isinstance(i, str) and i in a.d["medien"]}
+                    if not weg:
+                        raise Fehler("unbekannt", 404)
+                    benutzt, benutzte_ids = [], set()
+                    for l in a.d["layouts"].values():
+                        drin = ({el.get("medium") for el in l.get("elemente", [])} | {l.get("hintergrund_bild")}) & set(weg)
+                        if drin:
+                            benutzt.append(l["name"])
+                            benutzte_ids |= drin
+                    if benutzt and not d.get("trotzdem"):
+                        return {"ok": False, "benutzt": benutzt, "benutzte_ids": sorted(benutzte_ids)}
+                    for m in weg.values():
+                        app.werkstatt.abbrechen(m["id"])
+                        for datei in list((m.get("dateien") or {}).values()) + list((m.get("klein") or {}).values()) + [m.get("vorschau")]:
+                            if datei:
+                                try:
+                                    os.remove(os.path.join(daten.MEDIEN, datei))
+                                except OSError:
+                                    pass
                         try:
-                            os.remove(os.path.join(daten.MEDIEN, datei))
-                        except OSError:
+                            os.remove(os.path.join(daten.ROH, m["roh"]))
+                        except (OSError, KeyError):
                             pass
-                try:
-                    os.remove(os.path.join(daten.ROH, m["roh"]))
-                except OSError:
-                    pass
-                del a.d["medien"][m["id"]]
-                for l in a.d["layouts"].values():
-                    l["elemente"] = [el for el in l.get("elemente", []) if el.get("medium") != m["id"]]
-                    if l.get("hintergrund_bild") == m["id"]:
-                        l["hintergrund_bild"] = ""
-                for f in ("standardbild_quer", "standardbild_hoch"):
-                    if a.d["einstellungen"].get(f) == m["id"]:
-                        a.d["einstellungen"][f] = ""
-                a.speichern()
-                log(f"Medium gelöscht: {m['name']}")
-                return
+                        del a.d["medien"][m["id"]]
+                    for l in a.d["layouts"].values():
+                        l["elemente"] = [el for el in l.get("elemente", []) if el.get("medium") not in weg]
+                        if l.get("hintergrund_bild") in weg:
+                            l["hintergrund_bild"] = ""
+                    for f in ("standardbild_quer", "standardbild_hoch"):
+                        if a.d["einstellungen"].get(f) in weg:
+                            a.d["einstellungen"][f] = ""
+                    a.speichern()
+                namen = [m["name"] for m in weg.values()]
+                log(f"Medium gelöscht: {namen[0]}" if len(namen) == 1 else
+                    f"{len(namen)} Medien gelöscht: {', '.join(namen[:10])}{' …' if len(namen) > 10 else ''}")
+                return {"ok": True, "anzahl": len(namen)}
             if pfad == "/api/layout/speichern":
                 lid = layout_sichern(d.get("layout") or {})
                 a.speichern()
